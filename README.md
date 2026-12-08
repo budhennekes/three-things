@@ -1,64 +1,77 @@
 # Three Things
 
-**Three things. Not everything.**
+### Pick three things. Finish them. Close the lid feeling good.
 
-A calm, keyboard-first macOS desktop app for choosing the three priorities that matter today, this week, and this month—with separate **Personal** and **Work** spaces, continuous **notes**, a quiet **Past** history drawer, a floating **Mini** bar/card, and a **macOS Menu Bar** quick view (`⌘⇧3`).
+Most task apps turn into a museum of things you meant to do three weeks ago. Three Things gives you three blank lines each morning for **today**, **this week**, and **this month**, plus one continuous **notes** page when you need somewhere to think.
 
-Everything stays **local on your Mac**—no accounts, no cloud sync, no subscriptions, no tracking.
+Everything saves locally on your Mac in plain JSON. Free, offline, and no account required.
 
 <p align="center">
   <img src="screenshots/horizon-main.png" alt="Three Things main screen on Horizon background" width="760" />
 </p>
 
-## Download for Mac (Apple Silicon)
+## Get it for Mac
 
-**[Download Three Things 1.0.0 Preview 1 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.1/ThreeThings-1.0.0-preview.1-mac-arm64.zip)** · [View all releases](https://github.com/budhennekes/three-things/releases/latest)
+**[Download Three Things 1.0.0 Preview 1 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.1/ThreeThings-1.0.0-preview.1-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
 
-1. Download and unzip **`ThreeThings-1.0.0-preview.1-mac-arm64.zip`**.
-2. Drag **`Three Things.app`** into your **Applications** folder.
-3. **First time opening (unsigned preview build):** macOS may say Apple cannot verify the developer. Right-click **`Three Things.app`** → click **Open** → click **Open** again. *(On macOS Sequoia, if it blocks the first launch, go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.)*
+1. Unzip **`ThreeThings-1.0.0-preview.1-mac-arm64.zip`** and drag **`Three Things.app`** into **Applications**.
+2. **First launch:** This preview build is not yet notarized by Apple, so macOS will ask once before opening it. Right-click **`Three Things.app`**, click **Open**, and click **Open** again. *(On macOS Sequoia, open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.)*
 
-## A look inside
+## Why I built it
 
-| Daylight Paintings (Summer Meadow) | Ambient Light (Cobalt Glow) |
+I wanted one quiet window for the few things I actually planned to finish today. Every to-do app I tried eventually filled up with overdue red badges, nested projects, and guilt from last Tuesday.
+
+Three Things stays small on purpose. Every morning starts blank. Yesterday stays tucked away in your history instead of staring you down at 9 a.m. You pick three priorities, keep them in view while you work, and when all three are checked off, done actually gets to count.
+
+— Bud
+
+## Built for the way a real day goes
+
+**Two spaces, one keystroke apart.** Keep **Personal** (`⌘1`) and **Work** (`⌘2`) completely separate so grocery runs and quarterly reviews never share a screen.
+
+**Keep your three in sight without another tab.** Tap `⌘M` to shrink the window into a floating **Mini** ribbon bar or compact corner card that stays on top of whatever you are doing. Or press `⌘⇧3` from any app to drop down the **Menu Bar** quick view and check something off in two seconds.
+
+**A calmer backdrop for the screen you stare at all day.** Switch between 8 full-bleed photographs (including **Horizon** and **Cobalt Glow**), 3 daylight watercolor paintings, and 4 textured solids (**Graphite**, **Paper**, **Sage**, **Sky**). Every image ships inside the app and works offline.
+
+| Daylight paintings (Summer Meadow) | Ambient light (Cobalt Glow) |
 | :---: | :---: |
 | <img src="screenshots/summer-meadow.png" alt="Three Things on Summer Meadow daylight painting" width="400" /> | <img src="screenshots/cobalt-glow.png" alt="Three Things on Cobalt Glow ambient light" width="400" /> |
 
-| Quiet Past History & 14-Day Rhythm (`⌘H`) | Completion Ritual ("Well done.") |
+**See your rhythm without streaks or guilt.** Open the **Past** drawer (`⌘H`) to glance at a 14-day three-bar rhythm of what you completed and jump back to any earlier day, week, or month.
+
+**Let finishing feel like finishing.** When all three lines are done, the app marks the moment with a small watercolor painting and a quiet *"Well done."* Add *"A little extra"* if you have energy left, or stop right there.
+
+| Past history & 14-day rhythm (`⌘H`) | Completion ritual ("Well done.") |
 | :---: | :---: |
 | <img src="screenshots/past-history.png" alt="Past drawer with 14-day three-bar rhythm" width="400" /> | <img src="screenshots/completed-ritual.png" alt="All three completed with gouache painting" width="400" /> |
 
 <p align="center">
   <img src="screenshots/menubar-popover.png" alt="Three Things macOS Menu Bar quick popover" width="340" /><br />
-  <sub><strong>Menu Bar quick view (<code>⌘⇧3</code>)</strong> — check off or jot down today's three from any app.</sub>
+  <sub><strong>Menu Bar quick view (<code>⌘⇧3</code>)</strong>: check off or jot down today's three from any app, with a live <code>1/3</code> counter in your menu bar.</sub>
 </p>
 
-## Highlights
+## Keyboard-first from top to bottom
 
-- **Three priorities per horizon:** `today.`, `this week.`, `this month.`, plus one continuous freeform `notes` page. Every new day starts blank; past days stay preserved.
-- **Personal & Work spaces:** Independent sets of three priorities with a smooth keyboard switch (`⌘1` / `⌘2`).
-- **15 curated backgrounds:** 8 photographs (**Horizon**, **Dunes**, **Pasture**, **Highland**, **Beacon**, **Ripples**, **Pine Quiet**, **Cobalt Glow**), 3 daylight paintings (**Summer Meadow**, **Coastal Terrace**, **Quiet Lake**), and 4 tactile solids (**Graphite**, **Paper**, **Sage**, **Sky**).
-- **Floating Mini mode (`⌘M`):** Auto-floats Always on Top as either a slim horizontal ribbon bar or a compact corner card, inline editable.
-- **macOS Menu Bar popover (`⌘⇧3`):** Check off or jot down today's three from anywhere on your Mac, with a live `1/3` / `✓` counter in the menu bar.
-- **Quiet Past drawer (`⌘H`):** 14-day Three-Bar Rhythm strip and searchable saved history—no streaks, no scores.
-- **Safe local backups:** Atomic JSON writes on disk plus one-click Backup, non-overwriting Restore, and privacy-bounded Share / export.
-
-## Keyboard shortcuts
+Open the command menu with `⌘K` to jump anywhere without touching the trackpad, or use the shortcuts directly:
 
 | Shortcut | Action |
 |---|---|
-| `⌘K` | Command menu (jump anywhere) |
+| `⌘K` | Open command menu |
 | `⌘⇧3` | Toggle Menu Bar quick popover from any app |
-| `⌘1` / `⌘2` | Switch Personal / Work |
-| `⌘⇧F` | Focus mode (single priority) |
-| `⌘M` | Toggle floating Mini bar / corner card |
+| `⌘1` / `⌘2` | Switch between Personal and Work |
+| `⌘⇧F` | Focus mode (show a single priority) |
+| `⌘M` | Toggle floating Mini bar or corner card |
 | `⌘H` | Open Past history drawer |
-| `⌘[` / `⌘]` | Previous / next day, week, or month |
-| `⌘T` | Back to today |
-| `⌘⇧T` | Toggle Always on Top |
-| `⌘Enter` | Mark focused priority complete |
-| `⌥↑` / `⌥↓` | Reorder priority |
-| `Esc` | Expand from Mini / Focus or close dialogs |
+| `⌘[` / `⌘]` | Step to previous or next day, week, or month |
+| `⌘T` | Jump back to today |
+| `⌘⇧T` | Keep window Always on Top |
+| `⌘Enter` | Mark the focused priority complete |
+| `⌥↑` / `⌥↓` | Reorder priorities |
+| `Esc` | Expand from Mini or Focus, or close dialogs |
+
+## Your data stays yours
+
+Everything you write saves atomically to a local JSON file on your Mac (`~/Library/Application Support/Three Things/`). Export a backup or restore from a file anytime in Settings, or copy a clean plain-text summary of today's list with the Share preview.
 
 ## Run from source
 
@@ -67,7 +80,7 @@ npm install
 npm start
 ```
 
-### Build Mac release zip
+Build the Mac release zip locally:
 
 ```bash
 npm run lint
@@ -77,4 +90,4 @@ npm run package:mac
 
 ## License
 
-MIT
+MIT · Made by Bud Hennekes
