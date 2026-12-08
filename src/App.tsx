@@ -1,0 +1,970 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, History } from 'lucide-react';
+import { getBackdropById } from './constants/backdrops';
+import {
+  AppearanceSettings,
+  Horizon,
+  MiniLayout,
+  PeriodHorizon,
+  Space,
+  ThreeThingsStore,
+  ViewMode,
+} from './types/threeThings';
+import { playAllThreeResolve, playCheckTone } from './utils/sound';
+import {
+  addExtraTask,
+  clearNotesWithUndo,
+  clearPeriodWithUndo,
+  formatPeriodLabel,
+  getCompletionSummary,
+  getListItems,
+  getPeriodExtras,
+  getPeriodKey,
+  isListEmpty,
+  loadStoreLocal,
+  makeListKey,
+  normalizeStore,
+  removeExtraTask,
+  reorderPriorities,
+  saveStoreLocal,
+  stepPeriodKey,
+  toggleExtraTaskDone,
+  togglePriorityDone,
+  undoClearNotes,
+  undoClearPeriod,
+  updateExtraTaskText,
+  updateNotesText,
+  updatePriorityText,
+} from './utils/threeThings';
+import { TopBar } from './components/TopBar';
+import { SpaceSwitcher } from './components/SpaceSwitcher';
+import { PriorityRow } from './components/PriorityRow';
+import { InlineIntro } from './components/InlineIntro';
+import { CompletionRitual } from './components/CompletionRitual';
+import { FocusView } from './components/FocusView';
+import { MiniView } from './components/MiniView';
+import { NotesView } from './components/NotesView';
+import { BackgroundModal } from './components/BackgroundModal';
+import {
+  BackgroundStage,
+  preloadBackdropImage,
+  warmBackdropCache,
+} from './components/BackgroundStage';
+import { CommandPalette } from './components/CommandPalette';
+import { SettingsModal } from './components/SettingsModal';
+import { ShareModal } from './components/ShareModal';
+import { HistoryDrawer } from './components/HistoryDrawer';
+import { MenuBarPopover } from './components/MenuBarPopover';
+
+const HORIZONS: { id: Horizon; label: string }[] = [
+  { id: 'today', label: 'today.' },
+  { id: 'week', label: 'this week.' },
+  { id: 'month', label: 'this month.' },
+  { id: 'notes', label: 'notes' },
+];
+
+export default function App() {
+  const [now, setNow] = useState(() => new Date());
+  const [store, setStore] = useState<ThreeThingsStore>(() => loadStoreLocal(new Date()));
+  const [hydrated, setHydrated] = useState(() => !window.threeThingsBridge);
+  const [saveState, setSaveState] = useState<'opening' | 'saved' | 'saving' | 'error'>(
+    window.threeThingsBridge ? 'opening' : 'saved'
+  );
+  const [dataPath, setDataPath] = useState<string | null>(null);
+
+  const [horizon, setHorizon] = useState<Horizon>('today');
+  const [periodKeys, setPeriodKeys] = useState<Record<PeriodHorizon, string>>(() => ({
+    today: getPeriodKey('today', now),
+    week: getPeriodKey('week', now),
+    month: getPeriodKey('month', now),
+  }));
+
+  const [viewMode, setViewMode] = useState<ViewMode>('all');
+  const [focusedIndex, setFocusedIndex] = useState<0 | 1 | 2>(0);
+  const [introStep, setIntroStep] = useState<1 | 2 | null>(null);
+  const [animatingCelebrationKey, setAnimatingCelebrationKey] = useState<string | null>(null);
+  const [focusExtraId, setFocusExtraId] = useState<string | null>(null);
+
+  const [backgroundsOpen, setBackgroundsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [miniFloatingPin, setMiniFloatingPin] = useState(true);
+  const [displayedBackdropId, setDisplayedBackdropId] = useState(() => store.appearance.backdrop);
+
+  // Quietly warm thumbnails + full images after startup for instant zero-glitch switching
+  useEffect(() => {
+    warmBackdropCache();
+  }, []);
+
+  // Atomically commit displayedBackdropId ONLY after its image is decoded,
+  // guaranteeing background image + text contrast polarity NEVER mismatch.
+  useEffect(() => {
+    const targetId = store.appearance.backdrop;
+    if (targetId === displayedBackdropId) return;
+    let cancelled = false;
+    const target = getBackdropById(targetId);
+    void preloadBackdropImage(target.imageUrl).then(() => {
+      if (!cancelled) setDisplayedBackdropId(targetId);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [store.appearance.backdrop, displayedBackdropId]);
+
+  const isPopoverMode =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('popover') === '1';
+
+  const rowInputRefs = useRef<(HTMLTextAreaElement | null)[]>([null, null, null]);
+  const saveTimerRef = useRef<number | null>(null);
+  const skipNextPersistRef = useRef(false);
+  const isMacElectron = Boolean(
+    window.threeThingsBridge?.isElectron && window.threeThingsBridge.platform === 'darwin'
+  );
+
+  // Hydrate from Electron disk store on startup
+  useEffect(() => {
+    const bridge = window.threeThingsBridge;
+    if (!bridge) {
+      setIntroStep((prev) => (prev === null && !store.introDismissed ? 1 : prev));
+      return;
+    }
+
+    let cancelled = false;
+    Promise.all([bridge.loadStore(), bridge.getDataPath()]).then(([diskStore, path]) => {
+      if (cancelled) return;
+      if (path) setDataPath(path);
+      const next = diskStore ? normalizeStore(diskStore, new Date()) : loadStoreLocal(new Date());
+      setStore(next);
+      setIntroStep(next.introDismissed ? null : 1);
+      setHydrated(true);
+      setSaveState('saved');
+      void bridge.setAlwaysOnTop(next.appearance.alwaysOnTop);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Refresh date label passively every minute without switching or clearing active writing
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Receive live updates from sibling Electron window (main <-> menu bar popover)
+  useEffect(() => {
+    const bridge = window.threeThingsBridge;
+    if (!bridge?.onStoreUpdated) return;
+    return bridge.onStoreUpdated((incoming) => {
+      skipNextPersistRef.current = true;
+      setStore(normalizeStore(incoming, new Date()));
+    });
+  }, []);
+
+  // Persist to localStorage immediately + debounced atomic write to Electron disk
+  useEffect(() => {
+    if (!hydrated) return;
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      saveStoreLocal(store);
+      return;
+    }
+    saveStoreLocal(store);
+    const bridge = window.threeThingsBridge;
+    if (!bridge) {
+      setSaveState('saved');
+      return;
+    }
+
+    setSaveState('saving');
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      bridge.saveStore(store).then((res) => {
+        setSaveState(res.ok ? 'saved' : 'error');
+      });
+    }, 120);
+
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [store, hydrated]);
+
+  // Sync reduced-motion preference on root
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduced-motion', store.appearance.reducedMotion);
+  }, [store.appearance.reducedMotion]);
+
+  // Listen to native macOS menu & tray commands
+  useEffect(() => {
+    const bridge = window.threeThingsBridge;
+    if (!bridge) return;
+    return bridge.onMenuCommand((cmd) => {
+      if (cmd === 'command-palette') setCommandOpen((v) => !v);
+      else if (cmd === 'view-all') handleViewModeChange('all');
+      else if (cmd === 'view-focus') handleViewModeChange('focus');
+      else if (cmd === 'view-mini') handleViewModeChange('mini');
+      else if (cmd === 'toggle-pin') handleToggleAlwaysOnTop();
+      else if (cmd === 'open-settings') setSettingsOpen(true);
+      else if (cmd === 'open-share') setShareOpen(true);
+      else if (cmd === 'open-backgrounds') setBackgroundsOpen(true);
+      else if (cmd === 'replay-intro') setIntroStep(1);
+    });
+  });
+
+  const activeSpace = store.activeSpace;
+  const activePeriodHorizon: PeriodHorizon = horizon === 'notes' ? 'today' : horizon;
+  const activePeriodKey = periodKeys[activePeriodHorizon];
+  const activeListKey = makeListKey(activeSpace, activePeriodHorizon, activePeriodKey);
+
+  const currentItems = useMemo(
+    () => getListItems(store, activeSpace, activePeriodHorizon, activePeriodKey),
+    [store, activeSpace, activePeriodHorizon, activePeriodKey]
+  );
+
+  const currentExtras = useMemo(
+    () => getPeriodExtras(store, activeSpace, activePeriodHorizon, activePeriodKey),
+    [store, activeSpace, activePeriodHorizon, activePeriodKey]
+  );
+
+  const personalSummary = useMemo(
+    () => getCompletionSummary(getListItems(store, 'personal', activePeriodHorizon, activePeriodKey)),
+    [store, activePeriodHorizon, activePeriodKey]
+  );
+
+  const workSummary = useMemo(
+    () => getCompletionSummary(getListItems(store, 'work', activePeriodHorizon, activePeriodKey)),
+    [store, activePeriodHorizon, activePeriodKey]
+  );
+
+  const activeSummary = activeSpace === 'personal' ? personalSummary : workSummary;
+  const periodMeta = useMemo(
+    () => formatPeriodLabel(activePeriodHorizon, activePeriodKey, now),
+    [activePeriodHorizon, activePeriodKey, now]
+  );
+
+  const backdrop = getBackdropById(displayedBackdropId);
+  const isLight = backdrop.isLight;
+
+  const hasPeriodUndo = Boolean(store.undoSnapshots[activeListKey]);
+  const listIsEmpty = isListEmpty(currentItems) && currentExtras.length === 0;
+  const canClearCurrent =
+    horizon !== 'notes' &&
+    !listIsEmpty &&
+    (activePeriodHorizon !== 'today' || periodMeta.isCurrent);
+
+  const handleViewModeChange = useCallback(
+    (nextMode: ViewMode, overrideMiniLayout?: MiniLayout) => {
+      if (nextMode === 'focus') {
+        if (horizon === 'notes') setHorizon('today');
+        const firstUnfinished = currentItems.findIndex((i) => i.text.trim() && !i.done);
+        setFocusedIndex((firstUnfinished >= 0 ? firstUnfinished : 0) as 0 | 1 | 2);
+      }
+      if (nextMode === 'mini' && viewMode !== 'mini') {
+        setMiniFloatingPin(true);
+      }
+      const layoutToUse = overrideMiniLayout ?? store.appearance.miniLayout;
+      setViewMode(nextMode);
+      void window.threeThingsBridge?.setViewMode(nextMode, layoutToUse);
+    },
+    [horizon, currentItems, viewMode, store.appearance.miniLayout]
+  );
+
+  const handleOpenFocusForItem = useCallback((index: 0 | 1 | 2) => {
+    setFocusedIndex(index);
+    setViewMode('focus');
+    void window.threeThingsBridge?.setViewMode('focus');
+  }, []);
+
+  const handleMiniLayoutChange = useCallback((nextLayout: MiniLayout) => {
+    setStore((prev) => ({
+      ...prev,
+      appearance: { ...prev.appearance, miniLayout: nextLayout },
+      updatedAt: new Date().toISOString(),
+    }));
+    void window.threeThingsBridge?.setViewMode('mini', nextLayout);
+  }, []);
+
+  const handleToggleAlwaysOnTop = useCallback(() => {
+    if (viewMode === 'mini') {
+      setMiniFloatingPin((prev) => {
+        const next = !prev;
+        void window.threeThingsBridge?.setAlwaysOnTop(next);
+        return next;
+      });
+      return;
+    }
+    setStore((prev) => {
+      const next = !prev.appearance.alwaysOnTop;
+      void window.threeThingsBridge?.setAlwaysOnTop(next);
+      return {
+        ...prev,
+        appearance: { ...prev.appearance, alwaysOnTop: next },
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, [viewMode]);
+
+  const handleJumpToCurrentPeriod = useCallback(() => {
+    setPeriodKeys((prev) => ({
+      ...prev,
+      [activePeriodHorizon]: getPeriodKey(activePeriodHorizon, now),
+    }));
+  }, [activePeriodHorizon, now]);
+
+  const handleStepPeriod = useCallback(
+    (delta: number) => {
+      setPeriodKeys((prev) => ({
+        ...prev,
+        [activePeriodHorizon]: stepPeriodKey(activePeriodHorizon, prev[activePeriodHorizon], delta),
+      }));
+    },
+    [activePeriodHorizon]
+  );
+
+  // Superhuman-fast global keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      if (mod && key === 'k') {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
+        return;
+      }
+      if (mod && key === 'h') {
+        e.preventDefault();
+        setHistoryOpen((v) => !v);
+        return;
+      }
+      if (mod && key === ',') {
+        e.preventDefault();
+        setSettingsOpen((v) => !v);
+        return;
+      }
+      if (mod && key === '1') {
+        e.preventDefault();
+        setStore((prev) => ({ ...prev, activeSpace: 'personal' }));
+        return;
+      }
+      if (mod && key === '2') {
+        e.preventDefault();
+        setStore((prev) => ({ ...prev, activeSpace: 'work' }));
+        return;
+      }
+      if (mod && e.shiftKey && key === 'f') {
+        e.preventDefault();
+        handleViewModeChange(viewMode === 'focus' ? 'all' : 'focus');
+        return;
+      }
+      if (mod && key === 'm' && !e.shiftKey) {
+        e.preventDefault();
+        handleViewModeChange(viewMode === 'mini' ? 'all' : 'mini');
+        return;
+      }
+      if (mod && e.shiftKey && key === 't') {
+        e.preventDefault();
+        handleToggleAlwaysOnTop();
+        return;
+      }
+      if (mod && key === 't' && !e.shiftKey) {
+        e.preventDefault();
+        setHorizon('today');
+        handleJumpToCurrentPeriod();
+        return;
+      }
+      if (mod && e.key === '[') {
+        e.preventDefault();
+        if (horizon !== 'notes') handleStepPeriod(-1);
+        return;
+      }
+      if (mod && e.key === ']') {
+        e.preventDefault();
+        if (horizon !== 'notes') handleStepPeriod(1);
+        return;
+      }
+      if (
+        e.key === 'Escape' &&
+        !commandOpen &&
+        !historyOpen &&
+        !backgroundsOpen &&
+        !shareOpen &&
+        !settingsOpen &&
+        viewMode !== 'all'
+      ) {
+        e.preventDefault();
+        handleViewModeChange('all');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    viewMode,
+    horizon,
+    commandOpen,
+    historyOpen,
+    backgroundsOpen,
+    shareOpen,
+    settingsOpen,
+    handleViewModeChange,
+    handleToggleAlwaysOnTop,
+    handleJumpToCurrentPeriod,
+    handleStepPeriod,
+  ]);
+
+  const dismissIntro = () => {
+    setIntroStep(null);
+    setStore((prev) => (prev.introDismissed ? prev : { ...prev, introDismissed: true }));
+  };
+
+  const handleUpdateAppearance = (patch: Partial<AppearanceSettings>) => {
+    setStore((prev) => ({
+      ...prev,
+      appearance: { ...prev.appearance, ...patch },
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleChangePriorityText = (index: 0 | 1 | 2, text: string) => {
+    if (introStep !== null && text.trim().length > 0) {
+      setIntroStep(null);
+    }
+    setStore((prev) => {
+      const next = updatePriorityText(
+        prev,
+        prev.activeSpace,
+        activePeriodHorizon,
+        activePeriodKey,
+        index,
+        text
+      );
+      return text.trim().length > 0 && !next.introDismissed
+        ? { ...next, introDismissed: true }
+        : next;
+    });
+  };
+
+  const handleTogglePriorityDone = (index: 0 | 1 | 2) => {
+    const wasDone = currentItems[index].done;
+    const hasText = currentItems[index].text.trim().length > 0;
+    if (!hasText) return;
+
+    setStore((prev) => {
+      const result = togglePriorityDone(
+        prev,
+        prev.activeSpace,
+        activePeriodHorizon,
+        activePeriodKey,
+        index
+      );
+      if (result.newlyCompletedAllThree) {
+        playAllThreeResolve(prev.appearance.soundEnabled);
+        const key = makeListKey(prev.activeSpace, activePeriodHorizon, activePeriodKey);
+        setAnimatingCelebrationKey(key);
+        window.setTimeout(() => setAnimatingCelebrationKey((curr) => (curr === key ? null : curr)), 1200);
+      } else if (!wasDone) {
+        playCheckTone(prev.appearance.soundEnabled);
+      }
+      return result.store;
+    });
+  };
+
+  const handleReorderPriority = (from: 0 | 1 | 2, to: 0 | 1 | 2) => {
+    setStore((prev) =>
+      reorderPriorities(prev, prev.activeSpace, activePeriodHorizon, activePeriodKey, from, to)
+    );
+    requestAnimationFrame(() => rowInputRefs.current[to]?.focus());
+  };
+
+  const handleCycleMiniHorizon = () => {
+    const order: PeriodHorizon[] = ['today', 'week', 'month'];
+    const idx = order.indexOf(activePeriodHorizon);
+    setHorizon(order[(idx + 1) % order.length]);
+  };
+
+  const clearButtonLabel =
+    activePeriodHorizon === 'today'
+      ? 'Clear today'
+      : activePeriodHorizon === 'week'
+        ? 'Clear week'
+        : 'Clear month';
+
+  const clearedStatusLabel =
+    activePeriodHorizon === 'today'
+      ? 'Today cleared.'
+      : activePeriodHorizon === 'week'
+        ? 'This week cleared.'
+        : 'This month cleared.';
+
+  if (isPopoverMode) {
+    const todayKey = getPeriodKey('today', now);
+    const todayItems = getListItems(store, activeSpace, 'today', todayKey);
+    const todayLabel = formatPeriodLabel('today', todayKey, now);
+    return (
+      <MenuBarPopover
+        space={activeSpace}
+        onSpaceChange={(s) => setStore((prev) => ({ ...prev, activeSpace: s }))}
+        dateLabel={todayLabel.secondary}
+        items={todayItems}
+        onChangeText={(idx, text) =>
+          setStore((prev) => updatePriorityText(prev, prev.activeSpace, 'today', todayKey, idx, text))
+        }
+        onToggleDone={(idx) => {
+          const wasDone = todayItems[idx].done;
+          if (!todayItems[idx].text.trim()) return;
+          setStore((prev) => {
+            const res = togglePriorityDone(prev, prev.activeSpace, 'today', todayKey, idx);
+            if (res.newlyCompletedAllThree) {
+              playAllThreeResolve(prev.appearance.soundEnabled);
+            } else if (!wasDone) {
+              playCheckTone(prev.appearance.soundEnabled);
+            }
+            return res.store;
+          });
+        }}
+        onOpenFullWindow={() => void window.threeThingsBridge?.openMainWindow('all')}
+        onOpenMini={() => void window.threeThingsBridge?.openMainWindow('mini')}
+      />
+    );
+  }
+
+  return (
+    <div
+      className="relative flex h-full w-full flex-col overflow-hidden"
+      style={
+        {
+          '--tt-text': backdrop.textColor,
+          '--tt-muted': backdrop.mutedColor,
+          '--tt-line': backdrop.lineColor,
+          '--tt-hover-bg': backdrop.hoverBg,
+          color: backdrop.textColor,
+        } as React.CSSProperties
+      }
+    >
+      <BackgroundStage
+        backdrop={backdrop}
+        scrim={store.appearance.scrim}
+      />
+      <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
+      {/* Floating Mini Bar or Corner Card */}
+      {viewMode === 'mini' ? (
+        <MiniView
+          space={activeSpace}
+          onSpaceChange={(s) => setStore((prev) => ({ ...prev, activeSpace: s }))}
+          horizon={activePeriodHorizon}
+          onCycleHorizon={handleCycleMiniHorizon}
+          layout={store.appearance.miniLayout}
+          onChangeLayout={handleMiniLayoutChange}
+          items={currentItems}
+          onChangeText={handleChangePriorityText}
+          onToggleDone={handleTogglePriorityDone}
+          onOpenFocus={handleOpenFocusForItem}
+          onExpand={() => handleViewModeChange('all')}
+          alwaysOnTop={miniFloatingPin}
+          onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
+          isLight={isLight}
+          isMacElectron={isMacElectron}
+        />
+      ) : (
+        <>
+          <TopBar
+            viewMode={viewMode}
+            onViewModeChange={handleViewModeChange}
+            alwaysOnTop={store.appearance.alwaysOnTop}
+            onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
+            onOpenCommand={() => setCommandOpen(true)}
+            onToggleHelp={() => setIntroStep((s) => (s ? null : 1))}
+            helpActive={introStep !== null}
+            onOpenSettings={() => setSettingsOpen(true)}
+            isLight={isLight}
+            isMacElectron={isMacElectron}
+          />
+
+          {viewMode === 'focus' ? (
+            <main className="relative z-10 flex flex-1 flex-col overflow-y-auto">
+              <FocusView
+                space={activeSpace}
+                periodLabel={`${periodMeta.primary} · ${periodMeta.secondary}`}
+                items={currentItems}
+                focusedIndex={focusedIndex}
+                onSelectIndex={setFocusedIndex}
+                onToggleDone={handleTogglePriorityDone}
+                onChangeText={handleChangePriorityText}
+                onExitFocus={() => handleViewModeChange('all')}
+                isLight={isLight}
+              />
+            </main>
+          ) : (
+            <main className="relative z-10 flex-1 overflow-y-auto">
+              <div className="mx-auto flex min-h-full w-full max-w-[780px] flex-col px-6 sm:px-9 pt-4 sm:pt-6 pb-8">
+                {/* Editorial Georgia serif horizon navigation */}
+                <nav
+                  aria-label="Priorities and notes"
+                  className="flex flex-wrap items-baseline gap-x-5 sm:gap-x-7 gap-y-1"
+                >
+                  {HORIZONS.map((tab) => {
+                    const active = horizon === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => setHorizon(tab.id)}
+                        className="font-horizon pb-1 text-[23px] sm:text-[28px] leading-[1.25] transition-colors duration-100 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4"
+                        style={{
+                          color: active ? 'var(--tt-text)' : 'var(--tt-muted)',
+                          opacity: active ? 1 : 0.72,
+                          textDecoration: active ? 'underline' : 'none',
+                          textDecorationThickness: '1px',
+                          textUnderlineOffset: '7px',
+                        }}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                {horizon === 'notes' ? (
+                  <NotesView
+                    value={store.notes}
+                    hasUndo={Boolean(store.notesUndo)}
+                    onChange={(val) => setStore((prev) => updateNotesText(prev, val))}
+                    onClearNotes={() => setStore((prev) => clearNotesWithUndo(prev))}
+                    onUndoClearNotes={() => setStore((prev) => undoClearNotes(prev))}
+                  />
+                ) : (
+                  <>
+                    {/* Date stepper + Back to today + Clear / Undo */}
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-0.5 -ml-2">
+                        <button
+                          type="button"
+                          onClick={() => handleStepPeriod(-1)}
+                          aria-label="Previous period"
+                          title="Previous (⌘[)"
+                          className="tt-hover inline-flex items-center justify-center w-9 h-9 rounded-[8px] transition-colors"
+                          style={{ color: 'var(--tt-muted)' }}
+                        >
+                          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                        </button>
+
+                        <p
+                          className="px-1 text-[12.5px] font-mono-num"
+                          style={{ color: 'var(--tt-muted)' }}
+                          aria-live="polite"
+                        >
+                          {periodMeta.primary} · {periodMeta.secondary}
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => handleStepPeriod(1)}
+                          aria-label="Next period"
+                          title="Next (⌘])"
+                          className="tt-hover inline-flex items-center justify-center w-9 h-9 rounded-[8px] transition-colors"
+                          style={{ color: 'var(--tt-muted)' }}
+                        >
+                          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                        </button>
+
+                        {!periodMeta.isCurrent && (
+                          <button
+                            type="button"
+                            onClick={handleJumpToCurrentPeriod}
+                            className="ml-2 h-8 px-1.5 text-[12px] font-medium underline underline-offset-4"
+                            style={{ color: 'var(--tt-text)' }}
+                          >
+                            Back to today
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3 text-[12px]">
+                        <button
+                          type="button"
+                          onClick={() => setHistoryOpen(true)}
+                          title="Browse past days and rhythm (⌘H)"
+                          className="tt-hover inline-flex items-center gap-1.5 h-8 px-2 rounded-[7px] transition-colors"
+                          style={{ color: 'var(--tt-muted)' }}
+                        >
+                          <History className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Past</span>
+                        </button>
+
+                        {hasPeriodUndo && listIsEmpty ? (
+                          <span
+                            role="status"
+                            className="flex items-center gap-2"
+                            style={{ color: 'var(--tt-muted)' }}
+                          >
+                            <span>{clearedStatusLabel}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStore((prev) =>
+                                  undoClearPeriod(prev, activeSpace, activePeriodHorizon, activePeriodKey)
+                                )
+                              }
+                              className="h-8 font-medium underline underline-offset-4"
+                              style={{ color: 'var(--tt-text)' }}
+                            >
+                              Undo
+                            </button>
+                          </span>
+                        ) : canClearCurrent ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setStore((prev) =>
+                                clearPeriodWithUndo(prev, activeSpace, activePeriodHorizon, activePeriodKey)
+                              )
+                            }
+                            className="h-8 underline underline-offset-4 hover:opacity-100 opacity-80 transition-opacity"
+                            style={{ color: 'var(--tt-muted)' }}
+                          >
+                            {clearButtonLabel}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {/* Inline 2-step intro */}
+                    {introStep !== null && (
+                      <InlineIntro
+                        step={introStep}
+                        onNext={() => setIntroStep(2)}
+                        onBack={() => setIntroStep(1)}
+                        onSkip={dismissIntro}
+                        isLight={isLight}
+                      />
+                    )}
+
+                    {/* Neutral raised Personal / Work switch */}
+                    <div className="mt-4">
+                      <SpaceSwitcher
+                        activeSpace={activeSpace}
+                        onChange={(s: Space) => setStore((prev) => ({ ...prev, activeSpace: s }))}
+                        personalProgress={{
+                          completed: personalSummary.completedCount,
+                          filled: personalSummary.filledCount,
+                        }}
+                        workProgress={{
+                          completed: workSummary.completedCount,
+                          filled: workSummary.filledCount,
+                        }}
+                        isLight={isLight}
+                      />
+                    </div>
+
+                    {/* Three direct-on-scene priorities */}
+                    <ol
+                      aria-label={`${periodMeta.primary}'s three priorities`}
+                      className="mt-4 list-none p-0 m-0"
+                    >
+                      {currentItems.map((item, idx) => (
+                        <PriorityRow
+                          key={item.id}
+                          index={idx as 0 | 1 | 2}
+                          item={item}
+                          onChangeText={(text) => handleChangePriorityText(idx as 0 | 1 | 2, text)}
+                          onToggleDone={() => handleTogglePriorityDone(idx as 0 | 1 | 2)}
+                          onMoveUp={
+                            idx > 0
+                              ? () => handleReorderPriority(idx as 0 | 1 | 2, (idx - 1) as 0 | 1 | 2)
+                              : undefined
+                          }
+                          onMoveDown={
+                            idx < 2
+                              ? () => handleReorderPriority(idx as 0 | 1 | 2, (idx + 1) as 0 | 1 | 2)
+                              : undefined
+                          }
+                          onFocusItem={() => handleOpenFocusForItem(idx as 0 | 1 | 2)}
+                          onNavigateRow={(delta) => {
+                            const next = idx + delta;
+                            if (next >= 0 && next <= 2) {
+                              rowInputRefs.current[next]?.focus();
+                            }
+                          }}
+                          inputRef={(el) => {
+                            rowInputRefs.current[idx] = el;
+                          }}
+                          isLight={isLight}
+                          isLast={idx === 2}
+                          condensed={activeSummary.allThreeComplete}
+                        />
+                      ))}
+                    </ol>
+
+                    {/* Original Hermes quiet completion ending + A little extra */}
+                    {activeSummary.allThreeComplete && (
+                      <CompletionRitual
+                        animateReveal={animatingCelebrationKey === activeListKey}
+                        extras={currentExtras}
+                        onAddExtra={() => {
+                          setStore((prev) => {
+                            const { store: nextStore, extraId } = addExtraTask(
+                              prev,
+                              activeSpace,
+                              activePeriodHorizon,
+                              activePeriodKey
+                            );
+                            setFocusExtraId(extraId);
+                            return nextStore;
+                          });
+                        }}
+                        onUpdateExtraText={(id, text) =>
+                          setStore((prev) =>
+                            updateExtraTaskText(
+                              prev,
+                              activeSpace,
+                              activePeriodHorizon,
+                              activePeriodKey,
+                              id,
+                              text
+                            )
+                          )
+                        }
+                        onToggleExtraDone={(id) =>
+                          setStore((prev) =>
+                            toggleExtraTaskDone(
+                              prev,
+                              activeSpace,
+                              activePeriodHorizon,
+                              activePeriodKey,
+                              id
+                            )
+                          )
+                        }
+                        onRemoveExtra={(id) =>
+                          setStore((prev) =>
+                            removeExtraTask(
+                              prev,
+                              activeSpace,
+                              activePeriodHorizon,
+                              activePeriodKey,
+                              id
+                            )
+                          )
+                        }
+                        focusExtraId={focusExtraId}
+                        onClearFocusExtra={() => setFocusExtraId(null)}
+                        isLight={isLight}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+            </main>
+          )}
+
+          {/* Fixed quiet workspace footer outside the scroll area */}
+          <footer className="relative z-10 mx-auto flex w-full max-w-[780px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 sm:px-9 py-3 shrink-0 text-[12px]">
+            <div className="flex items-center gap-3">
+              <span role="status" style={{ color: 'var(--tt-muted)' }}>
+                {saveState === 'error'
+                  ? 'Could not save to disk'
+                  : saveState === 'opening'
+                    ? 'Opening…'
+                    : 'Saved on this Mac'}
+              </span>
+              <span aria-hidden="true" style={{ color: 'var(--tt-muted)', opacity: 0.45 }}>
+                ·
+              </span>
+              <button
+                type="button"
+                onClick={() => setBackgroundsOpen(true)}
+                className="hover:underline underline-offset-4"
+                style={{ color: 'var(--tt-text)' }}
+              >
+                Background · {backdrop.name}
+              </button>
+            </div>
+
+            {horizon !== 'notes' && (
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="hover:underline underline-offset-4"
+                style={{ color: 'var(--tt-text)' }}
+              >
+                Share / export
+              </button>
+            )}
+          </footer>
+        </>
+      )}
+
+      {/* Protected neutral dialogs */}
+      <HistoryDrawer
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        store={store}
+        activeSpace={activeSpace}
+        now={now}
+        onSelectPeriod={(space, nextHorizon, key) => {
+          setStore((prev) => ({ ...prev, activeSpace: space }));
+          setHorizon(nextHorizon);
+          setPeriodKeys((prev) => ({ ...prev, [nextHorizon]: key }));
+          if (viewMode !== 'all') handleViewModeChange('all');
+        }}
+      />
+
+      <BackgroundModal
+        open={backgroundsOpen}
+        onClose={() => setBackgroundsOpen(false)}
+        appearance={store.appearance}
+        onUpdate={handleUpdateAppearance}
+      />
+
+      <ShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        space={activeSpace}
+        horizon={activePeriodHorizon}
+        periodKey={activePeriodKey}
+        items={currentItems}
+      />
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        store={store}
+        dataPath={dataPath}
+        onRestoreStore={(next) => setStore(next)}
+        onUpdateAppearance={handleUpdateAppearance}
+        onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
+        onOpenBackgrounds={() => setBackgroundsOpen(true)}
+      />
+
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        alwaysOnTop={viewMode === 'mini' ? miniFloatingPin : store.appearance.alwaysOnTop}
+        soundEnabled={store.appearance.soundEnabled}
+        onSetSpace={(s) => setStore((prev) => ({ ...prev, activeSpace: s }))}
+        onSetHorizon={(h) => {
+          setHorizon(h);
+          if (viewMode !== 'all') handleViewModeChange('all');
+        }}
+        onSetViewMode={handleViewModeChange}
+        onSetBackdrop={(id) => handleUpdateAppearance({ backdrop: id })}
+        onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
+        onToggleSound={() =>
+          handleUpdateAppearance({ soundEnabled: !store.appearance.soundEnabled })
+        }
+        onJumpToday={handleJumpToCurrentPeriod}
+        onOpenHistory={() => setHistoryOpen(true)}
+        onOpenBackgrounds={() => setBackgroundsOpen(true)}
+        onOpenShare={() => setShareOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onReplayIntro={() => setIntroStep(1)}
+      />
+      </div>
+    </div>
+  );
+}

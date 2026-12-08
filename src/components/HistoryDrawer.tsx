@@ -1,0 +1,367 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, Check, Search, X } from 'lucide-react';
+import { PeriodHorizon, Space, ThreeItems, ThreeThingsStore } from '../types/threeThings';
+import {
+  formatPeriodLabel,
+  getCompletionSummary,
+  getListItems,
+  getPeriodKey,
+  isListEmpty,
+  stepPeriodKey,
+} from '../utils/threeThings';
+
+interface HistoryDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  store: ThreeThingsStore;
+  activeSpace: Space;
+  now: Date;
+  onSelectPeriod: (space: Space, horizon: PeriodHorizon, periodKey: string) => void;
+}
+
+interface HistoryEntry {
+  space: Space;
+  horizon: PeriodHorizon;
+  periodKey: string;
+  items: ThreeItems;
+  filled: number;
+  completed: number;
+}
+
+const BAR_COLORS = ['#efb25f', '#9ad776', '#8ac5e8'];
+
+/**
+ * Quiet visual history drawer ("Past"):
+ * - Top: 14-day "Three-Bar Rhythm" strip echoing the app's 3-bar brand mark
+ *   (no streak pressure, no failure red—just calm visual rhythm).
+ * - Below: Chronological list of only non-empty saved periods with 1-click jump.
+ */
+export function HistoryDrawer({
+  open,
+  onClose,
+  store,
+  activeSpace,
+  now,
+  onSelectPeriod,
+}: HistoryDrawerProps) {
+  const [spaceFilter, setSpaceFilter] = useState<Space>(activeSpace);
+  const [horizonFilter, setHorizonFilter] = useState<PeriodHorizon>('today');
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    if (!open) {
+      setQuery('');
+      return;
+    }
+    setSpaceFilter(activeSpace);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, activeSpace, onClose]);
+
+  const todayKey = getPeriodKey('today', now);
+
+  // Last 14 days for the Three-Bar Rhythm strip (oldest left → today right)
+  const rhythmDays = useMemo(() => {
+    const days: {
+      key: string;
+      dayNum: string;
+      shortLabel: string;
+      isToday: boolean;
+      items: ThreeItems;
+      filled: number;
+      completed: number;
+    }[] = [];
+
+    for (let offset = -13; offset <= 0; offset += 1) {
+      const key = stepPeriodKey('today', todayKey, offset);
+      const items = getListItems(store, spaceFilter, 'today', key);
+      const summary = getCompletionSummary(items);
+      const label = formatPeriodLabel('today', key, now);
+      const dayNum = key.slice(8).replace(/^0/, '');
+      days.push({
+        key,
+        dayNum,
+        shortLabel: `${label.primary} · ${label.secondary}`,
+        isToday: offset === 0,
+        items,
+        filled: summary.filledCount,
+        completed: summary.completedCount,
+      });
+    }
+    return days;
+  }, [store, spaceFilter, todayKey, now]);
+
+  // All non-empty entries for the chosen space & horizon, newest first
+  const entries = useMemo(() => {
+    const result: HistoryEntry[] = [];
+    const prefix = `${spaceFilter}:${horizonFilter}:`;
+    for (const [fullKey, items] of Object.entries(store.lists)) {
+      if (!fullKey.startsWith(prefix)) continue;
+      if (!items || isListEmpty(items)) continue;
+      const periodKey = fullKey.slice(prefix.length);
+      const summary = getCompletionSummary(items);
+      result.push({
+        space: spaceFilter,
+        horizon: horizonFilter,
+        periodKey,
+        items,
+        filled: summary.filledCount,
+        completed: summary.completedCount,
+      });
+    }
+    result.sort((a, b) => b.periodKey.localeCompare(a.periodKey));
+    return result;
+  }, [store.lists, spaceFilter, horizonFilter]);
+
+  const filteredEntries = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return entries;
+    return entries.filter((entry) =>
+      entry.items.some((item) => item.text.toLowerCase().includes(q))
+    );
+  }, [entries, query]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#080d13]/52"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="history-title"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex h-full w-full max-w-[420px] flex-col bg-[#20262d] text-[#f2f3ef] border-l border-[#f2f3ef]/15 shadow-[-20px_0_60px_rgba(0,0,0,0.48)]"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3.5 border-b border-[#f2f3ef]/12">
+          <div>
+            <h2 id="history-title" className="text-[19px] font-[550] tracking-[-0.025em]">
+              Past
+            </h2>
+            <p className="text-[12px] text-[#c4c9cf] mt-0.5">
+              Quiet record of what mattered.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close history"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-[8px] text-[#c4c9cf] hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Space + Horizon controls */}
+        <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-2">
+          <div className="inline-grid grid-cols-2 gap-1 p-1 rounded-[9px] bg-[#161b21]">
+            {(['personal', 'work'] as Space[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={spaceFilter === s}
+                onClick={() => setSpaceFilter(s)}
+                className={`px-3 py-1 rounded-[6px] text-[12px] font-medium transition-colors ${
+                  spaceFilter === s
+                    ? 'bg-[#f4f4f1] text-[#24282e]'
+                    : 'text-[#c4c9cf] hover:text-white'
+                }`}
+              >
+                {s === 'personal' ? 'Personal' : 'Work'}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-grid grid-cols-3 gap-0.5 p-1 rounded-[9px] bg-[#161b21]">
+            {(
+              [
+                { id: 'today', label: 'Days' },
+                { id: 'week', label: 'Weeks' },
+                { id: 'month', label: 'Months' },
+              ] as { id: PeriodHorizon; label: string }[]
+            ).map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                aria-pressed={horizonFilter === h.id}
+                onClick={() => setHorizonFilter(h.id)}
+                className={`px-2.5 py-1 rounded-[6px] text-[11.5px] font-medium transition-colors ${
+                  horizonFilter === h.id
+                    ? 'bg-white/16 text-white'
+                    : 'text-[#c4c9cf]/80 hover:text-white'
+                }`}
+              >
+                {h.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 14-day Three-Bar Rhythm Strip */}
+        <div className="mx-5 rounded-[12px] bg-[#161b21]/85 border border-[#f2f3ef]/10 px-3.5 py-3">
+          <div className="flex items-center justify-between text-[11px] text-[#c4c9cf]/80 mb-2.5">
+            <span>Last 14 days</span>
+            <span>Click any day to open</span>
+          </div>
+
+          <div className="grid grid-cols-14 gap-1" role="list" aria-label="Last 14 days rhythm">
+            {rhythmDays.map((day) => (
+              <button
+                key={day.key}
+                type="button"
+                title={`${day.shortLabel} (${day.completed}/${day.filled || 3})`}
+                onClick={() => {
+                  onSelectPeriod(spaceFilter, 'today', day.key);
+                  onClose();
+                }}
+                className={`group flex flex-col items-center gap-[3px] py-1.5 rounded-[6px] transition-colors hover:bg-white/10 ${
+                  day.isToday ? 'bg-white/[0.07] ring-1 ring-white/16' : ''
+                }`}
+              >
+                {/* Three stacked micro-bars matching brand palette */}
+                {([0, 1, 2] as const).map((slotIdx) => {
+                  const item = day.items[slotIdx];
+                  const hasText = item.text.trim().length > 0;
+                  const done = hasText && item.done;
+                  return (
+                    <span
+                      key={slotIdx}
+                      className="block w-[13px] h-[3.5px] rounded-full transition-opacity"
+                      style={{
+                        backgroundColor: done
+                          ? BAR_COLORS[slotIdx]
+                          : hasText
+                            ? 'rgba(242, 243, 239, 0.38)'
+                            : 'rgba(242, 243, 239, 0.11)',
+                      }}
+                    />
+                  );
+                })}
+                <span
+                  className={`mt-1 font-mono-num text-[9.5px] leading-none ${
+                    day.isToday ? 'text-white font-semibold' : 'text-[#c4c9cf]/65 group-hover:text-white'
+                  }`}
+                >
+                  {day.dayNum}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Quiet search only when there are multiple saved periods */}
+        {entries.length >= 3 && (
+          <div className="px-5 pt-3">
+            <div className="flex items-center gap-2 rounded-[9px] bg-[#161b21] border border-[#f2f3ef]/10 px-3 h-9">
+              <Search className="w-3.5 h-3.5 text-[#c4c9cf]/70 shrink-0" aria-hidden="true" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search past priorities…"
+                aria-label="Search past priorities"
+                className="w-full bg-transparent text-[12.5px] text-[#f2f3ef] placeholder:text-[#c4c9cf]/60 outline-none"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Saved periods list */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+          {filteredEntries.length === 0 ? (
+            <div className="py-12 text-center">
+              <p className="font-horizon text-[18px] text-[#f2f3ef]/90">
+                {query ? 'Nothing matches that.' : 'No saved entries here yet.'}
+              </p>
+              <p className="mt-1.5 text-[12.5px] text-[#c4c9cf]/80 max-w-[28ch] mx-auto leading-[1.5]">
+                {query
+                  ? 'Try a shorter word, or clear the search.'
+                  : 'As days pass, your three priorities settle here automatically—quietly out of your way.'}
+              </p>
+            </div>
+          ) : (
+            filteredEntries.map((entry) => {
+              const label = formatPeriodLabel(entry.horizon, entry.periodKey, now);
+              const allDone = entry.filled === 3 && entry.completed === 3;
+              return (
+                <article
+                  key={`${entry.space}:${entry.horizon}:${entry.periodKey}`}
+                  className="rounded-[12px] bg-white/[0.035] border border-[#f2f3ef]/10 p-3.5 transition-colors hover:bg-white/[0.06]"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[13px] font-medium text-[#f2f3ef]">
+                        {label.primary} · {label.secondary}
+                      </span>
+                      <span
+                        className="font-mono-num text-[11px]"
+                        style={{ color: allDone ? '#9ad776' : 'rgba(196, 201, 207, 0.75)' }}
+                      >
+                        {entry.completed}/{entry.filled}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectPeriod(entry.space, entry.horizon, entry.periodKey);
+                        onClose();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-[#c4c9cf] hover:bg-white/10 hover:text-white transition-colors"
+                    >
+                      <span>Open</span>
+                      <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <ol className="space-y-1.5">
+                    {entry.items.map((item, idx) => {
+                      const text = item.text.trim();
+                      if (!text) return null;
+                      return (
+                        <li
+                          key={item.id}
+                          className="flex items-start gap-2.5 text-[13px] leading-[1.45]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="mt-[3px] flex items-center justify-center w-3.5 h-3.5 rounded-[3px] shrink-0 border"
+                            style={{
+                              borderColor: item.done ? BAR_COLORS[idx] : 'rgba(242,243,239,0.28)',
+                              backgroundColor: item.done ? BAR_COLORS[idx] : 'transparent',
+                              color: '#1b2025',
+                            }}
+                          >
+                            {item.done && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                          </span>
+                          <span
+                            className={
+                              item.done
+                                ? 'text-[#c4c9cf]/75 line-through decoration-1'
+                                : 'text-[#f2f3ef]/92'
+                            }
+                          >
+                            {text}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </article>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

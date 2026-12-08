@@ -1,34 +1,32 @@
 {
   "name": "three-things",
   "productName": "Three Things",
-  "version": "0.11.0",
+  "version": "1.0.0-preview.1",
   "private": true,
-  "description": "A small desktop home for today, this week, and this month.",
-  "main": "src/desktop-main.cjs",
+  "description": "Three things. Not everything. A calm, keyboard-first macOS daily priority ritual.",
+  "main": "electron/main.cjs",
   "author": "Bud Hennekes",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test test/*.test.cjs",
-    "test:ui": "node test/ui-pass.cjs && node test/continuation.cjs && node test/clear-today.cjs && node test/clear-period.cjs && node test/day-navigation.cjs",
-    "package:mac": "electron-builder --mac zip",
-    "test:fullscreen": "node test/fullscreen.cjs",
-    "build:mobile": "node mobile/build.cjs",
-    "test:mobile": "node test/mobile.cjs",
-    "test:mobile-motion": "node test/mobile-motion.cjs",
-    "test:mobile-polish": "node test/mobile-polish.cjs",
-    "test:desktop-polish": "node test/desktop-polish.cjs"
+    "dev:web": "vite --port 5173",
+    "build:web": "vite build",
+    "start": "npm run build:web && electron .",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/utils/threeThings.test.ts",
+    "package:mac": "npm run build:web && electron-builder --mac zip"
   },
   "build": {
     "appId": "com.budhennekes.threethings",
     "productName": "Three Things",
     "asar": true,
+    "directories": {
+      "output": "release"
+    },
     "files": [
-      "src/**/*",
-      "assets/**/*",
+      "dist/**/*",
+      "electron/**/*",
       "package.json",
-      "README.md",
-      "LICENSE"
+      "README.md"
     ],
     "mac": {
       "target": [
@@ -40,15 +38,29 @@
         }
       ],
       "category": "public.app-category.productivity",
-      "icon": "assets/icon.icns",
+      "icon": "electron/icon.icns",
       "identity": "-",
+      "hardenedRuntime": false,
       "minimumSystemVersion": "13.0"
     },
     "artifactName": "ThreeThings-${version}-mac-${arch}.${ext}"
   },
+  "dependencies": {
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1"
+  },
   "devDependencies": {
-    "electron": "44.2.0",
+    "@tailwindcss/vite": "^4.1.18",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.0.1",
+    "@types/react-dom": "^19.0.1",
+    "@vitejs/plugin-react": "^4.7.0",
+    "electron": "^36.2.1",
     "electron-builder": "^26.0.12",
-    "playwright": "1.58.2"
+    "tailwindcss": "^4.1.18",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
   }
 }
