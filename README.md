@@ -12,9 +12,9 @@ Everything saves locally on your Mac in plain JSON. Free, offline, and no accoun
 
 ## Get it for Mac
 
-**[Download Three Things 1.0.0 Preview 1 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.1/ThreeThings-1.0.0-preview.1-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
+**[Download Three Things 1.0.0 Preview 2 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.2/ThreeThings-1.0.0-preview.2-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
 
-1. Unzip **`ThreeThings-1.0.0-preview.1-mac-arm64.zip`** and drag **`Three Things.app`** into **Applications**.
+1. Unzip **`ThreeThings-1.0.0-preview.2-mac-arm64.zip`** and drag **`Three Things.app`** into **Applications**.
 2. **First launch:** This preview build is not yet notarized by Apple, so macOS will ask once before opening it. Right-click **`Three Things.app`**, click **Open**, and click **Open** again. *(On macOS Sequoia, open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.)*
 
 ## Why I built it
@@ -37,11 +37,11 @@ Three Things stays small on purpose. Every morning starts blank. Yesterday stays
 | :---: | :---: |
 | <img src="screenshots/summer-meadow.png" alt="Three Things on Summer Meadow daylight painting" width="400" /> | <img src="screenshots/cobalt-glow.png" alt="Three Things on Cobalt Glow ambient light" width="400" /> |
 
-**See your rhythm without streaks or guilt.** Open the **Past** drawer (`⌘H`) to glance at a 14-day three-bar rhythm of what you completed and jump back to any earlier day, week, or month.
+**See your rhythm without streaks or guilt.** Open the **Past** drawer (`⌘H`) for your cumulative momentum count, a **14-day or 30-day** three-bar rhythm grid, searchable saved history, and 1-click **Today →** to pull any unfinished item into an open slot today.
 
-**Let finishing feel like finishing.** When all three lines are done, the app marks the moment with a small watercolor painting and a quiet *"Well done."* Add *"A little extra"* if you have energy left, or stop right there.
+**Let finishing feel like finishing.** When all three lines are done, the app marks the moment with one of five rotating painterly vignettes (click the artwork to preview the set) and a quiet completion note. Add *"A little extra"* if you have energy left, or stop right there.
 
-| Past history & 14-day rhythm (`⌘H`) | Completion ritual ("Well done.") |
+| Past history & 30-day rhythm (`⌘H`) | Completion ritual ("Well done.") |
 | :---: | :---: |
 | <img src="screenshots/past-history.png" alt="Past drawer with 14-day three-bar rhythm" width="400" /> | <img src="screenshots/completed-ritual.png" alt="All three completed with gouache painting" width="400" /> |
 

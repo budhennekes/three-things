@@ -1,7 +1,7 @@
 {
   "name": "three-things",
   "productName": "Three Things",
-  "version": "1.0.0-preview.1",
+  "version": "1.0.0-preview.2",
   "private": true,
   "description": "Three things. Not everything. A calm, keyboard-first macOS daily priority ritual.",
   "main": "electron/main.cjs",

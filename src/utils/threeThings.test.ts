@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addExtraTask,
+  carryPriorityToToday,
   clearNotesWithUndo,
   clearPeriodWithUndo,
   createBackupPayload,
   createFreshStore,
   formatSharePayload,
   getListItems,
+  getMomentumStats,
   getPeriodExtras,
   getPeriodKey,
+  getYesterdayUnfinishedCount,
   mergeBackupNonOverwriting,
   togglePriorityDone,
   undoClearNotes,
@@ -17,6 +20,7 @@ import {
   updateNotesText,
   updatePriorityText,
 } from './threeThings';
+import { COMPLETION_STAMPS, getStampIndexForPeriod } from '../constants/completionArt';
 
 test('fresh store starts empty with Horizon default and separate Personal/Work spaces', () => {
   const store = createFreshStore(new Date(2026, 11, 8, 12, 0));
@@ -115,4 +119,64 @@ test('non-overwriting backup restore adds missing dates and preserves existing w
   assert.equal(getListItems(result.store, 'personal', 'today', day2)[0].text, 'Newer writing');
   assert.equal(result.store.notes, 'Backup notes');
   assert.equal(getPeriodExtras(result.store, 'personal', 'today', day1).length, 0);
+});
+
+test('momentum stats count full days and total completed priorities per space without resetting', () => {
+  let store = createFreshStore();
+  // One full personal day (3/3)
+  store = updatePriorityText(store, 'personal', 'today', '2026-12-07', 0, 'A');
+  store = updatePriorityText(store, 'personal', 'today', '2026-12-07', 1, 'B');
+  store = updatePriorityText(store, 'personal', 'today', '2026-12-07', 2, 'C');
+  store = togglePriorityDone(store, 'personal', 'today', '2026-12-07', 0).store;
+  store = togglePriorityDone(store, 'personal', 'today', '2026-12-07', 1).store;
+  store = togglePriorityDone(store, 'personal', 'today', '2026-12-07', 2).store;
+
+  // One partial personal day (1/2)
+  store = updatePriorityText(store, 'personal', 'today', '2026-12-08', 0, 'D');
+  store = updatePriorityText(store, 'personal', 'today', '2026-12-08', 1, 'E');
+  store = togglePriorityDone(store, 'personal', 'today', '2026-12-08', 0).store;
+
+  // Work space stays isolated
+  store = updatePriorityText(store, 'work', 'today', '2026-12-08', 0, 'W1');
+  store = togglePriorityDone(store, 'work', 'today', '2026-12-08', 0).store;
+
+  const personalStats = getMomentumStats(store, 'personal');
+  const workStats = getMomentumStats(store, 'work');
+
+  assert.equal(personalStats.fullDays, 1);
+  assert.equal(personalStats.prioritiesFinished, 4);
+  assert.equal(workStats.fullDays, 0);
+  assert.equal(workStats.prioritiesFinished, 1);
+});
+
+test('carryPriorityToToday fills first open slot, dedupes, respects 3-slot cap, and counts yesterday unfinished', () => {
+  const now = new Date(2026, 11, 9, 12, 0);
+  let store = createFreshStore(now);
+  store = updatePriorityText(store, 'personal', 'today', '2026-12-08', 0, 'Call dentist');
+  store = updatePriorityText(store, 'personal', 'today', '2026-12-08', 1, 'Ship release');
+  store = togglePriorityDone(store, 'personal', 'today', '2026-12-08', 1).store;
+
+  assert.equal(getYesterdayUnfinishedCount(store, 'personal', now), 1);
+
+  const first = carryPriorityToToday(store, 'personal', 'Call dentist', now);
+  assert.equal(first.carried, true);
+  assert.equal(first.slotIndex, 0);
+  store = first.store;
+
+  // Case-insensitive duplicate rejected
+  const dup = carryPriorityToToday(store, 'personal', 'call dentist', now);
+  assert.equal(dup.carried, false);
+  assert.equal(dup.reason, 'duplicate');
+
+  // Fill remaining slots then verify full cap
+  store = carryPriorityToToday(store, 'personal', 'Second item', now).store;
+  store = carryPriorityToToday(store, 'personal', 'Third item', now).store;
+  const full = carryPriorityToToday(store, 'personal', 'Fourth item', now);
+  assert.equal(full.carried, false);
+  assert.equal(full.reason, 'full');
+
+  // Deterministic completion stamp selection stays in bounds
+  const idx = getStampIndexForPeriod('personal:today:2026-12-09');
+  assert.ok(idx >= 0 && idx < COMPLETION_STAMPS.length);
+  assert.equal(idx, getStampIndexForPeriod('personal:today:2026-12-09'));
 });

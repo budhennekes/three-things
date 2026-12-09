@@ -13,6 +13,7 @@ import {
 import { playAllThreeResolve, playCheckTone } from './utils/sound';
 import {
   addExtraTask,
+  carryPriorityToToday,
   clearNotesWithUndo,
   clearPeriodWithUndo,
   formatPeriodLabel,
@@ -20,6 +21,7 @@ import {
   getListItems,
   getPeriodExtras,
   getPeriodKey,
+  getYesterdayUnfinishedCount,
   isListEmpty,
   loadStoreLocal,
   makeListKey,
@@ -251,6 +253,10 @@ export default function App() {
 
   const hasPeriodUndo = Boolean(store.undoSnapshots[activeListKey]);
   const listIsEmpty = isListEmpty(currentItems) && currentExtras.length === 0;
+  const yesterdayUnfinished = useMemo(
+    () => getYesterdayUnfinishedCount(store, activeSpace, now),
+    [store, activeSpace, now]
+  );
   const canClearCurrent =
     horizon !== 'notes' &&
     !listIsEmpty &&
@@ -800,9 +806,38 @@ export default function App() {
                       ))}
                     </ol>
 
-                    {/* Original Hermes quiet completion ending + A little extra */}
+                    {/* Quiet morning whisper when Today is blank & Yesterday had unfinished items */}
+                    {horizon === 'today' &&
+                      periodMeta.isCurrent &&
+                      listIsEmpty &&
+                      introStep === null &&
+                      yesterdayUnfinished > 0 && (
+                        <div className="mt-5 flex items-center justify-center">
+                          <button
+                            type="button"
+                            onClick={() => setHistoryOpen(true)}
+                            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] tt-hover transition-colors"
+                            style={{ color: 'var(--tt-muted)' }}
+                          >
+                            <span>
+                              Yesterday had {yesterdayUnfinished}{' '}
+                              {yesterdayUnfinished === 1 ? 'unfinished item' : 'unfinished items'}
+                            </span>
+                            <span aria-hidden="true" className="opacity-50">·</span>
+                            <span
+                              className="underline underline-offset-4"
+                              style={{ color: 'var(--tt-text)' }}
+                            >
+                              Review in Past
+                            </span>
+                          </button>
+                        </div>
+                      )}
+
+                    {/* Quiet completion ending + rotating painterly vignettes + A little extra */}
                     {activeSummary.allThreeComplete && (
                       <CompletionRitual
+                        periodSeed={activeListKey}
                         animateReveal={animatingCelebrationKey === activeListKey}
                         extras={currentExtras}
                         onAddExtra={() => {
@@ -911,6 +946,15 @@ export default function App() {
           setHorizon(nextHorizon);
           setPeriodKeys((prev) => ({ ...prev, [nextHorizon]: key }));
           if (viewMode !== 'all') handleViewModeChange('all');
+        }}
+        onCarryToToday={(space, text) => {
+          const preview = carryPriorityToToday(store, space, text, now);
+          if (!preview.carried) return false;
+          setStore((prev) => {
+            const res = carryPriorityToToday(prev, space, text, now);
+            return res.carried ? res.store : prev;
+          });
+          return true;
         }}
       />
 

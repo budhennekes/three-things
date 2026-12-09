@@ -703,3 +703,86 @@ export function saveStoreLocal(store: ThreeThingsStore): void {
     // Ignore storage quota errors in restricted webviews
   }
 }
+
+export interface MomentumStats {
+  fullDays: number;
+  prioritiesFinished: number;
+}
+
+/**
+ * Cumulative, never-resetting momentum for a space:
+ * - fullDays: saved daily lists with all 3 priorities completed
+ * - prioritiesFinished: total completed priority items across days, weeks, and months
+ */
+export function getMomentumStats(store: ThreeThingsStore, space: Space): MomentumStats {
+  let fullDays = 0;
+  let prioritiesFinished = 0;
+  const spacePrefix = `${space}:`;
+  const dayPrefix = `${space}:today:`;
+
+  for (const [fullKey, items] of Object.entries(store.lists)) {
+    if (!fullKey.startsWith(spacePrefix) || !items || items.length !== 3) continue;
+    const summary = getCompletionSummary(items);
+    prioritiesFinished += summary.completedCount;
+    if (fullKey.startsWith(dayPrefix) && summary.allThreeComplete) {
+      fullDays += 1;
+    }
+  }
+
+  return { fullDays, prioritiesFinished };
+}
+
+export interface CarryResult {
+  store: ThreeThingsStore;
+  carried: boolean;
+  slotIndex: 0 | 1 | 2 | null;
+  reason?: 'empty' | 'duplicate' | 'full';
+}
+
+/**
+ * Brings an unfinished past priority into the first open slot of Today's list
+ * in the same space. Prevents duplicates and never overwrites existing items.
+ */
+export function carryPriorityToToday(
+  store: ThreeThingsStore,
+  space: Space,
+  text: string,
+  now: Date = new Date()
+): CarryResult {
+  const cleaned = text.trim();
+  if (!cleaned) {
+    return { store, carried: false, slotIndex: null, reason: 'empty' };
+  }
+
+  const todayKey = getPeriodKey('today', now);
+  const todayItems = getListItems(store, space, 'today', todayKey);
+
+  const normalizedTarget = cleaned.toLowerCase();
+  const alreadyPresent = todayItems.some(
+    (item) => item.text.trim().toLowerCase() === normalizedTarget
+  );
+  if (alreadyPresent) {
+    return { store, carried: false, slotIndex: null, reason: 'duplicate' };
+  }
+
+  const emptyIndex = todayItems.findIndex((item) => item.text.trim().length === 0);
+  if (emptyIndex < 0) {
+    return { store, carried: false, slotIndex: null, reason: 'full' };
+  }
+
+  const slotIndex = emptyIndex as 0 | 1 | 2;
+  const nextStore = updatePriorityText(store, space, 'today', todayKey, slotIndex, cleaned);
+  return { store: nextStore, carried: true, slotIndex };
+}
+
+/** Counts non-empty unfinished items from yesterday for a quiet morning link */
+export function getYesterdayUnfinishedCount(
+  store: ThreeThingsStore,
+  space: Space,
+  now: Date = new Date()
+): number {
+  const todayKey = getPeriodKey('today', now);
+  const yesterdayKey = stepPeriodKey('today', todayKey, -1);
+  const items = getListItems(store, space, 'today', yesterdayKey);
+  return items.filter((item) => item.text.trim().length > 0 && !item.done).length;
+}

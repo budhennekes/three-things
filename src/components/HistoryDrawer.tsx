@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Check, Search, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Search, X } from 'lucide-react';
 import { PeriodHorizon, Space, ThreeItems, ThreeThingsStore } from '../types/threeThings';
 import {
   formatPeriodLabel,
   getCompletionSummary,
   getListItems,
+  getMomentumStats,
   getPeriodKey,
   isListEmpty,
   stepPeriodKey,
@@ -17,6 +18,7 @@ interface HistoryDrawerProps {
   activeSpace: Space;
   now: Date;
   onSelectPeriod: (space: Space, horizon: PeriodHorizon, periodKey: string) => void;
+  onCarryToToday: (space: Space, text: string) => boolean;
 }
 
 interface HistoryEntry {
@@ -32,9 +34,10 @@ const BAR_COLORS = ['#efb25f', '#9ad776', '#8ac5e8'];
 
 /**
  * Quiet visual history drawer ("Past"):
- * - Top: 14-day "Three-Bar Rhythm" strip echoing the app's 3-bar brand mark
- *   (no streak pressure, no failure red—just calm visual rhythm).
- * - Below: Chronological list of only non-empty saved periods with 1-click jump.
+ * - Top: Cumulative, never-resetting momentum summary + 14d / 30d Three-Bar Rhythm grid
+ *   echoing the app's 3-bar brand mark (no streak pressure, no failure red).
+ * - Below: Chronological list of only non-empty saved periods with 1-click Open
+ *   and 1-click "→ Today" for unfinished past priorities.
  */
 export function HistoryDrawer({
   open,
@@ -43,14 +46,18 @@ export function HistoryDrawer({
   activeSpace,
   now,
   onSelectPeriod,
+  onCarryToToday,
 }: HistoryDrawerProps) {
   const [spaceFilter, setSpaceFilter] = useState<Space>(activeSpace);
   const [horizonFilter, setHorizonFilter] = useState<PeriodHorizon>('today');
+  const [rhythmSpan, setRhythmSpan] = useState<14 | 30>(14);
   const [query, setQuery] = useState('');
+  const [carriedNotice, setCarriedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       setQuery('');
+      setCarriedNotice(null);
       return;
     }
     setSpaceFilter(activeSpace);
@@ -66,19 +73,44 @@ export function HistoryDrawer({
 
   const todayKey = getPeriodKey('today', now);
 
-  // Last 14 days for the Three-Bar Rhythm strip (oldest left → today right)
+  const todayItems = useMemo(
+    () => getListItems(store, spaceFilter, 'today', todayKey),
+    [store, spaceFilter, todayKey]
+  );
+
+  const todayNormalizedSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of todayItems) {
+      const cleaned = item.text.trim().toLowerCase();
+      if (cleaned) set.add(cleaned);
+    }
+    return set;
+  }, [todayItems]);
+
+  const todayHasOpenSlot = useMemo(
+    () => todayItems.some((item) => item.text.trim().length === 0),
+    [todayItems]
+  );
+
+  const momentum = useMemo(
+    () => getMomentumStats(store, spaceFilter),
+    [store, spaceFilter]
+  );
+
+  // Last 14 or 30 days for the Three-Bar Rhythm view (oldest left → today right)
   const rhythmDays = useMemo(() => {
     const days: {
       key: string;
       dayNum: string;
       shortLabel: string;
       isToday: boolean;
+      allDone: boolean;
       items: ThreeItems;
       filled: number;
       completed: number;
     }[] = [];
 
-    for (let offset = -13; offset <= 0; offset += 1) {
+    for (let offset = -(rhythmSpan - 1); offset <= 0; offset += 1) {
       const key = stepPeriodKey('today', todayKey, offset);
       const items = getListItems(store, spaceFilter, 'today', key);
       const summary = getCompletionSummary(items);
@@ -89,13 +121,14 @@ export function HistoryDrawer({
         dayNum,
         shortLabel: `${label.primary} · ${label.secondary}`,
         isToday: offset === 0,
+        allDone: summary.allThreeComplete,
         items,
         filled: summary.filledCount,
         completed: summary.completedCount,
       });
     }
     return days;
-  }, [store, spaceFilter, todayKey, now]);
+  }, [store, spaceFilter, todayKey, now, rhythmSpan]);
 
   // All non-empty entries for the chosen space & horizon, newest first
   const entries = useMemo(() => {
@@ -139,7 +172,7 @@ export function HistoryDrawer({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-[420px] flex-col bg-[#20262d] text-[#f2f3ef] border-l border-[#f2f3ef]/15 shadow-[-20px_0_60px_rgba(0,0,0,0.48)]"
+        className="flex h-full w-full max-w-[432px] flex-col bg-[#20262d] text-[#f2f3ef] border-l border-[#f2f3ef]/15 shadow-[-20px_0_60px_rgba(0,0,0,0.48)]"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3.5 border-b border-[#f2f3ef]/12">
@@ -147,9 +180,25 @@ export function HistoryDrawer({
             <h2 id="history-title" className="text-[19px] font-[550] tracking-[-0.025em]">
               Past
             </h2>
-            <p className="text-[12px] text-[#c4c9cf] mt-0.5">
-              Quiet record of what mattered.
-            </p>
+            {momentum.prioritiesFinished > 0 ? (
+              <p className="text-[12px] text-[#c4c9cf] mt-0.5 flex items-center gap-1.5">
+                <span className="font-mono-num text-[#9ad776] font-medium">
+                  {momentum.fullDays}
+                </span>
+                <span>{momentum.fullDays === 1 ? 'full day' : 'full days'}</span>
+                <span className="opacity-45" aria-hidden="true">·</span>
+                <span className="font-mono-num text-[#efb25f] font-medium">
+                  {momentum.prioritiesFinished}
+                </span>
+                <span>
+                  {momentum.prioritiesFinished === 1 ? 'priority finished' : 'priorities finished'}
+                </span>
+              </p>
+            ) : (
+              <p className="text-[12px] text-[#c4c9cf] mt-0.5">
+                Quiet record of what mattered.
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -169,7 +218,10 @@ export function HistoryDrawer({
                 key={s}
                 type="button"
                 aria-pressed={spaceFilter === s}
-                onClick={() => setSpaceFilter(s)}
+                onClick={() => {
+                  setSpaceFilter(s);
+                  setCarriedNotice(null);
+                }}
                 className={`px-3 py-1 rounded-[6px] text-[12px] font-medium transition-colors ${
                   spaceFilter === s
                     ? 'bg-[#f4f4f1] text-[#24282e]'
@@ -206,14 +258,38 @@ export function HistoryDrawer({
           </div>
         </div>
 
-        {/* 14-day Three-Bar Rhythm Strip */}
+        {/* 14d / 30d Three-Bar Rhythm Card */}
         <div className="mx-5 rounded-[12px] bg-[#161b21]/85 border border-[#f2f3ef]/10 px-3.5 py-3">
           <div className="flex items-center justify-between text-[11px] text-[#c4c9cf]/80 mb-2.5">
-            <span>Last 14 days</span>
-            <span>Click any day to open</span>
+            <span>Last {rhythmSpan} days</span>
+            <div className="inline-flex items-center gap-0.5 rounded-[6px] bg-white/[0.06] p-0.5">
+              {([14, 30] as const).map((span) => (
+                <button
+                  key={span}
+                  type="button"
+                  aria-pressed={rhythmSpan === span}
+                  onClick={() => setRhythmSpan(span)}
+                  className={`px-2 py-0.5 rounded-[4px] font-mono-num text-[10.5px] transition-colors ${
+                    rhythmSpan === span
+                      ? 'bg-[#f4f4f1] text-[#20262d] font-semibold'
+                      : 'text-[#c4c9cf]/80 hover:text-white'
+                  }`}
+                >
+                  {span}d
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-14 gap-1" role="list" aria-label="Last 14 days rhythm">
+          <div
+            className={rhythmSpan === 14 ? 'grid gap-1' : 'grid gap-1.5'}
+            style={{
+              gridTemplateColumns:
+                rhythmSpan === 14 ? 'repeat(14, minmax(0, 1fr))' : 'repeat(10, minmax(0, 1fr))',
+            }}
+            role="list"
+            aria-label={`Last ${rhythmSpan} days rhythm`}
+          >
             {rhythmDays.map((day) => (
               <button
                 key={day.key}
@@ -223,8 +299,12 @@ export function HistoryDrawer({
                   onSelectPeriod(spaceFilter, 'today', day.key);
                   onClose();
                 }}
-                className={`group flex flex-col items-center gap-[3px] py-1.5 rounded-[6px] transition-colors hover:bg-white/10 ${
-                  day.isToday ? 'bg-white/[0.07] ring-1 ring-white/16' : ''
+                className={`group flex flex-col items-center gap-[3px] py-1.5 rounded-[6px] transition-colors hover:bg-white/12 ${
+                  day.isToday
+                    ? 'bg-white/[0.09] ring-1 ring-white/22'
+                    : day.allDone
+                      ? 'bg-[#9ad776]/[0.07]'
+                      : ''
                 }`}
               >
                 {/* Three stacked micro-bars matching brand palette */}
@@ -235,7 +315,9 @@ export function HistoryDrawer({
                   return (
                     <span
                       key={slotIdx}
-                      className="block w-[13px] h-[3.5px] rounded-full transition-opacity"
+                      className={`block rounded-full transition-opacity ${
+                        rhythmSpan === 14 ? 'w-[13px] h-[3.5px]' : 'w-[18px] h-[3px]'
+                      }`}
                       style={{
                         backgroundColor: done
                           ? BAR_COLORS[slotIdx]
@@ -248,7 +330,11 @@ export function HistoryDrawer({
                 })}
                 <span
                   className={`mt-1 font-mono-num text-[9.5px] leading-none ${
-                    day.isToday ? 'text-white font-semibold' : 'text-[#c4c9cf]/65 group-hover:text-white'
+                    day.isToday
+                      ? 'text-white font-semibold'
+                      : day.allDone
+                        ? 'text-[#9ad776]/90 group-hover:text-white'
+                        : 'text-[#c4c9cf]/65 group-hover:text-white'
                   }`}
                 >
                   {day.dayNum}
@@ -257,6 +343,23 @@ export function HistoryDrawer({
             ))}
           </div>
         </div>
+
+        {/* Inline feedback after bringing an item to Today */}
+        {carriedNotice && (
+          <div className="mx-5 mt-3 flex items-center justify-between gap-2 rounded-[9px] bg-[#9ad776]/14 border border-[#9ad776]/28 px-3 py-2 text-[12px] text-[#e7f5df]">
+            <span className="truncate">{carriedNotice}</span>
+            <button
+              type="button"
+              onClick={() => {
+                onSelectPeriod(spaceFilter, 'today', todayKey);
+                onClose();
+              }}
+              className="shrink-0 font-medium underline underline-offset-4 hover:text-white"
+            >
+              Open today
+            </button>
+          </div>
+        )}
 
         {/* Quiet search only when there are multiple saved periods */}
         {entries.length >= 3 && (
@@ -292,6 +395,7 @@ export function HistoryDrawer({
             filteredEntries.map((entry) => {
               const label = formatPeriodLabel(entry.horizon, entry.periodKey, now);
               const allDone = entry.filled === 3 && entry.completed === 3;
+              const isTodayEntry = entry.horizon === 'today' && entry.periodKey === todayKey;
               return (
                 <article
                   key={`${entry.space}:${entry.horizon}:${entry.periodKey}`}
@@ -327,31 +431,59 @@ export function HistoryDrawer({
                     {entry.items.map((item, idx) => {
                       const text = item.text.trim();
                       if (!text) return null;
+                      const alreadyOnToday = todayNormalizedSet.has(text.toLowerCase());
+                      const canBringToToday =
+                        !item.done && !isTodayEntry && !alreadyOnToday && todayHasOpenSlot;
                       return (
                         <li
                           key={item.id}
-                          className="flex items-start gap-2.5 text-[13px] leading-[1.45]"
+                          className="flex items-start justify-between gap-2 text-[13px] leading-[1.45]"
                         >
-                          <span
-                            aria-hidden="true"
-                            className="mt-[3px] flex items-center justify-center w-3.5 h-3.5 rounded-[3px] shrink-0 border"
-                            style={{
-                              borderColor: item.done ? BAR_COLORS[idx] : 'rgba(242,243,239,0.28)',
-                              backgroundColor: item.done ? BAR_COLORS[idx] : 'transparent',
-                              color: '#1b2025',
-                            }}
-                          >
-                            {item.done && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                          </span>
-                          <span
-                            className={
-                              item.done
-                                ? 'text-[#c4c9cf]/75 line-through decoration-1'
-                                : 'text-[#f2f3ef]/92'
-                            }
-                          >
-                            {text}
-                          </span>
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <span
+                              aria-hidden="true"
+                              className="mt-[3px] flex items-center justify-center w-3.5 h-3.5 rounded-[3px] shrink-0 border"
+                              style={{
+                                borderColor: item.done ? BAR_COLORS[idx] : 'rgba(242,243,239,0.28)',
+                                backgroundColor: item.done ? BAR_COLORS[idx] : 'transparent',
+                                color: '#1b2025',
+                              }}
+                            >
+                              {item.done && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                            </span>
+                            <span
+                              className={
+                                item.done
+                                  ? 'text-[#c4c9cf]/75 line-through decoration-1'
+                                  : 'text-[#f2f3ef]/92'
+                              }
+                            >
+                              {text}
+                            </span>
+                          </div>
+
+                          {!item.done && !isTodayEntry && alreadyOnToday && (
+                            <span className="shrink-0 mt-[1px] rounded-[5px] bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] text-[#c4c9cf]/75">
+                              On today
+                            </span>
+                          )}
+
+                          {canBringToToday && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const ok = onCarryToToday(spaceFilter, text);
+                                if (ok) {
+                                  setCarriedNotice(`Brought to today: "${text}"`);
+                                }
+                              }}
+                              title="Add this to an open slot on today's list"
+                              className="shrink-0 mt-[1px] inline-flex items-center gap-1 rounded-[5px] bg-white/[0.08] px-2 py-0.5 text-[10.5px] font-medium text-[#e5e9ee] hover:bg-white/18 hover:text-white transition-colors"
+                            >
+                              <span>Today</span>
+                              <ArrowRight className="w-2.5 h-2.5" aria-hidden="true" />
+                            </button>
+                          )}
                         </li>
                       );
                     })}
