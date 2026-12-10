@@ -1,15 +1,11 @@
-import { Command, Pin, Settings } from 'lucide-react';
+import { Command, Settings } from 'lucide-react';
 import { ViewMode } from '../types/threeThings';
 import { AppLogo } from './AppLogo';
 
 interface TopBarProps {
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
-  alwaysOnTop: boolean;
-  onToggleAlwaysOnTop: () => void;
   onOpenCommand: () => void;
-  onToggleHelp: () => void;
-  helpActive: boolean;
   onOpenSettings: () => void;
   isLight: boolean;
   isMacElectron: boolean;
@@ -18,17 +14,13 @@ interface TopBarProps {
 const MODES: { id: ViewMode; label: string; title: string }[] = [
   { id: 'all', label: 'All three', title: 'Show all three priorities' },
   { id: 'focus', label: 'Focus', title: 'Focus on one priority (⌘⇧F)' },
-  { id: 'mini', label: 'Mini', title: 'Slim horizontal Mini bar (⌘M)' },
+  { id: 'mini', label: 'Mini', title: 'Floating Frosted Glass Mini HUD (⌘M)' },
 ];
 
 export function TopBar({
   viewMode,
   onViewModeChange,
-  alwaysOnTop,
-  onToggleAlwaysOnTop,
   onOpenCommand,
-  onToggleHelp,
-  helpActive,
   onOpenSettings,
   isLight,
   isMacElectron,
@@ -45,16 +37,11 @@ export function TopBar({
     ? 'text-[#36383c] hover:bg-[#dadcd8]'
     : 'text-[#e8e9eb] hover:bg-[#3a414b]';
 
-  const utilBtnClass = (active = false) =>
-    `app-no-drag inline-flex items-center justify-center gap-1.5 h-8 rounded-[8px] px-2 text-[12px] font-medium transition-colors duration-100 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 ${
-      isLight
-        ? active
-          ? 'bg-[#30343a]/12 text-[#25292e] focus-visible:outline-[#29241d]'
-          : 'text-[#29241d]/75 hover:bg-[#29241d]/8 hover:text-[#29241d] focus-visible:outline-[#29241d]'
-        : active
-          ? 'bg-white/18 text-white focus-visible:outline-white'
-          : 'text-[#f7f3e9]/78 hover:bg-white/10 hover:text-[#f7f3e9] focus-visible:outline-white'
-    }`;
+  const utilBtnClass = `app-no-drag inline-flex items-center justify-center gap-1.5 h-8 rounded-[8px] px-2 text-[12px] font-medium transition-colors duration-100 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+    isLight
+      ? 'text-[#29241d]/75 hover:bg-[#29241d]/8 hover:text-[#29241d] focus-visible:outline-[#29241d]'
+      : 'text-[#f7f3e9]/78 hover:bg-white/10 hover:text-[#f7f3e9] focus-visible:outline-white'
+  }`;
 
   return (
     <header
@@ -78,7 +65,7 @@ export function TopBar({
         </span>
       </button>
 
-      {/* Right-aligned neutral native control cluster */}
+      {/* Right-aligned minimal native control cluster: View switch · ⌘K · Settings */}
       <div className="flex items-center gap-1.5 shrink-0">
         <div
           role="group"
@@ -106,22 +93,10 @@ export function TopBar({
 
         <button
           type="button"
-          onClick={onToggleAlwaysOnTop}
-          aria-pressed={alwaysOnTop}
-          title={alwaysOnTop ? 'Always on top: On (⌘⇧T)' : 'Always on top: Off (⌘⇧T)'}
-          aria-label={alwaysOnTop ? 'Disable always on top' : 'Keep window always on top'}
-          className={utilBtnClass(alwaysOnTop)}
-        >
-          <Pin className={`w-3.5 h-3.5 ${alwaysOnTop ? 'fill-current' : ''}`} aria-hidden="true" />
-          <span className="hidden md:inline">{alwaysOnTop ? 'Pinned' : 'Pin'}</span>
-        </button>
-
-        <button
-          type="button"
           onClick={onOpenCommand}
           title="Command menu (⌘K)"
           aria-label="Open command menu"
-          className={utilBtnClass(false)}
+          className={utilBtnClass}
         >
           <Command className="w-3.5 h-3.5" aria-hidden="true" />
           <span className="font-mono-num text-[11px]">K</span>
@@ -129,20 +104,10 @@ export function TopBar({
 
         <button
           type="button"
-          onClick={onToggleHelp}
-          aria-expanded={helpActive}
-          title="Show introduction"
-          className={utilBtnClass(helpActive)}
-        >
-          Help
-        </button>
-
-        <button
-          type="button"
           onClick={onOpenSettings}
-          title="Settings & local backup"
+          title="Settings & local backup (⌘,)"
           aria-label="Settings and local backup"
-          className={utilBtnClass(false)}
+          className={utilBtnClass}
         >
           <Settings className="w-4 h-4" aria-hidden="true" />
         </button>

@@ -14,6 +14,7 @@ import {
   getPeriodKey,
   getYesterdayUnfinishedCount,
   mergeBackupNonOverwriting,
+  rollPeriodKeysForward,
   togglePriorityDone,
   undoClearNotes,
   undoClearPeriod,
@@ -179,4 +180,21 @@ test('carryPriorityToToday fills first open slot, dedupes, respects 3-slot cap, 
   const idx = getStampIndexForPeriod('personal:today:2026-12-09');
   assert.ok(idx >= 0 && idx < COMPLETION_STAMPS.length);
   assert.equal(idx, getStampIndexForPeriod('personal:today:2026-12-09'));
+});
+
+test('rollPeriodKeysForward advances active periods across midnight without disrupting historical views', () => {
+  const dec9 = new Date(2026, 11, 9, 23, 59);
+  const dec10 = new Date(2026, 11, 10, 0, 1);
+
+  // User was on current day -> advances cleanly to Dec 10
+  const currentKeys = { today: '2026-12-09', week: '2026-12-07', month: '2026-12' };
+  const rolled = rollPeriodKeysForward(currentKeys, dec9, dec10);
+  assert.equal(rolled.today, '2026-12-10');
+  assert.equal(rolled.week, '2026-12-07');
+  assert.equal(rolled.month, '2026-12');
+
+  // User deliberately browsing an earlier day -> preserved
+  const browsingPast = { today: '2026-12-01', week: '2026-12-07', month: '2026-12' };
+  const preserved = rollPeriodKeysForward(browsingPast, dec9, dec10);
+  assert.equal(preserved.today, '2026-12-01');
 });

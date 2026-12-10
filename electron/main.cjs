@@ -8,6 +8,7 @@ const {
   globalShortcut,
   ipcMain,
   nativeImage,
+  powerMonitor,
   screen,
 } = require('electron');
 const fs = require('node:fs');
@@ -26,16 +27,18 @@ const BOUNDS_FILE = path.join(customDataDir, 'window-state.json');
 const MINI_BOUNDS_FILE = path.join(customDataDir, 'mini-window-state.json');
 
 let mainWindow = null;
+let miniWindow = null;
 let popoverWindow = null;
 let tray = null;
 let lastPopoverBlurAt = 0;
 let isQuitting = false;
 let currentMode = 'all';
 let currentMiniLayout = 'bar';
+let currentMiniSurface = 'glass';
 let savedNormalBounds = null;
 let savedMiniPositions = {};
-let preMiniAlwaysOnTop = false;
 let writeQueue = Promise.resolve();
+let trayRefreshInterval = null;
 
 function atomicWriteJson(filePath, payload, backupPath) {
   const dir = path.dirname(filePath);
@@ -100,7 +103,17 @@ function saveWindowBounds(bounds) {
 }
 
 function sendMenuCommand(command) {
+  if (command === 'view-mini') {
+    applyViewModeGeometry('mini', currentMiniLayout, currentMiniSurface);
+    return;
+  }
+  if (command === 'view-all' || command === 'view-focus') {
+    applyViewModeGeometry(command === 'view-focus' ? 'focus' : 'all');
+  }
   if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible()) {
+    miniWindow.hide();
+  }
   if (!mainWindow.isVisible()) mainWindow.show();
   mainWindow.focus();
   mainWindow.webContents.send('menu:command', command);
@@ -115,73 +128,171 @@ function saveMiniPosition(layout, bounds) {
   }
 }
 
-function applyViewModeGeometry(mode, miniLayout = currentMiniLayout) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+function applyMiniVibrancy(surface) {
+  currentMiniSurface = surface === 'scene' ? 'scene' : 'glass';
+  if (!miniWindow || miniWindow.isDestroyed() || process.platform !== 'darwin') return;
+  try {
+    miniWindow.setVibrancy(currentMiniSurface === 'glass' ? 'hud' : null);
+  } catch {
+    // Non-fatal on older macOS builds
+  }
+}
+
+function computeMiniBounds(targetLayout) {
+  const base = savedNormalBounds || (mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : loadWindowBounds());
+  const display = screen.getDisplayMatching(base);
+  const area = display.workArea;
+  const remembered = savedMiniPositions[targetLayout];
+
+  if (targetLayout === 'card') {
+    const width = 348;
+    const height = 216;
+    const x =
+      typeof remembered?.x === 'number'
+        ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
+        : area.x + area.width - width - 24;
+    const y =
+      typeof remembered?.y === 'number'
+        ? Math.min(Math.max(remembered.y, area.y + 12), area.y + area.height - height - 12)
+        : area.y + 24;
+    return { x: Math.round(x), y: Math.round(y), width, height, minW: 310, minH: 196, maxW: 440, maxH: 272 };
+  }
+
+  const width =
+    typeof remembered?.width === 'number'
+      ? Math.min(Math.max(remembered.width, 520), Math.min(940, area.width - 32))
+      : Math.min(Math.max(base.width, 660), Math.min(760, area.width - 40));
+  const height = 88;
+  const x =
+    typeof remembered?.x === 'number'
+      ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
+      : Math.round(area.x + (area.width - width) / 2);
+  const y =
+    typeof remembered?.y === 'number'
+      ? Math.min(Math.max(remembered.y, area.y + 12), area.y + area.height - height - 12)
+      : area.y + 20;
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height, minW: 480, minH: 82, maxW: 1200, maxH: 112 };
+}
+
+function ensureMiniWindow(targetLayout = currentMiniLayout, targetSurface = currentMiniSurface) {
+  if (miniWindow && !miniWindow.isDestroyed()) return miniWindow;
+
+  const dims = computeMiniBounds(targetLayout);
+  const isMac = process.platform === 'darwin';
+
+  miniWindow = new BrowserWindow({
+    x: dims.x,
+    y: dims.y,
+    width: dims.width,
+    height: dims.height,
+    minWidth: dims.minW,
+    minHeight: dims.minH,
+    maxWidth: dims.maxW,
+    maxHeight: dims.maxH,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    vibrancy: isMac && targetSurface === 'glass' ? 'hud' : undefined,
+    visualEffectState: isMac ? 'active' : undefined,
+    roundedCorners: true,
+    hasShadow: true,
+    alwaysOnTop: true,
+    fullscreenable: false,
+    maximizable: false,
+    minimizable: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  miniWindow.setAlwaysOnTop(true, 'floating');
+
+  if (process.env.VITE_DEV_URL) {
+    miniWindow.loadURL(`${process.env.VITE_DEV_URL}?mini=1`);
+  } else {
+    miniWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), {
+      query: { mini: '1' },
+    });
+  }
+
+  const persistMini = () => {
+    if (!miniWindow || miniWindow.isDestroyed() || !miniWindow.isVisible()) return;
+    saveMiniPosition(currentMiniLayout, miniWindow.getBounds());
+  };
+  miniWindow.on('moved', persistMini);
+  miniWindow.on('resized', persistMini);
+
+  miniWindow.on('close', (e) => {
+    if (isQuitting) return;
+    e.preventDefault();
+    miniWindow.hide();
+    currentMode = 'all';
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('menu:command', 'view-all');
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+
+  return miniWindow;
+}
+
+function applyViewModeGeometry(mode, miniLayout = currentMiniLayout, miniSurface = currentMiniSurface) {
   const targetLayout = miniLayout === 'card' ? 'card' : 'bar';
-  if (mode === currentMode && (mode !== 'mini' || targetLayout === currentMiniLayout)) return;
+  const targetSurface = miniSurface === 'scene' ? 'scene' : 'glass';
 
   if (mode === 'mini') {
-    if (mainWindow.isFullScreen()) {
-      mainWindow.setFullScreen(false);
-    }
-    if (currentMode !== 'mini') {
-      savedNormalBounds = mainWindow.getBounds();
-      saveWindowBounds(savedNormalBounds);
-      preMiniAlwaysOnTop = mainWindow.isAlwaysOnTop();
-      // Auto-float Mini on top so it stays visible while working in other apps
-      mainWindow.setAlwaysOnTop(true, 'floating');
-    } else {
-      saveMiniPosition(currentMiniLayout, mainWindow.getBounds());
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isFullScreen()) {
+        mainWindow.setFullScreen(false);
+      }
+      if (mainWindow.isVisible()) {
+        savedNormalBounds = mainWindow.getBounds();
+        saveWindowBounds(savedNormalBounds);
+        mainWindow.hide();
+      }
     }
 
-    const base = savedNormalBounds || mainWindow.getBounds();
-    const display = screen.getDisplayMatching(base);
-    const area = display.workArea;
-    const remembered = savedMiniPositions[targetLayout];
-
-    if (targetLayout === 'card') {
-      const width = 372;
-      const height = 240;
-      const x =
-        typeof remembered?.x === 'number'
-          ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
-          : area.x + area.width - width - 24;
-      const y =
-        typeof remembered?.y === 'number'
-          ? Math.min(Math.max(remembered.y, area.y + 12), area.y + area.height - height - 12)
-          : area.y + 24;
-      mainWindow.setMinimumSize(320, 224);
-      mainWindow.setMaximumSize(480, 290);
-      mainWindow.setBounds({ x: Math.round(x), y: Math.round(y), width, height }, false);
-    } else {
-      const width =
-        typeof remembered?.width === 'number'
-          ? Math.min(Math.max(remembered.width, 520), Math.min(960, area.width - 32))
-          : Math.min(Math.max(base.width, 680), Math.min(820, area.width - 40));
-      const height = 114;
-      const x =
-        typeof remembered?.x === 'number'
-          ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
-          : Math.round(area.x + (area.width - width) / 2);
-      const y =
-        typeof remembered?.y === 'number'
-          ? Math.min(Math.max(remembered.y, area.y + 12), area.y + area.height - height - 12)
-          : area.y + 20;
-      mainWindow.setMinimumSize(460, 108);
-      mainWindow.setMaximumSize(1400, 148);
-      mainWindow.setBounds({ x: Math.round(x), y: Math.round(y), width: Math.round(width), height }, false);
+    const wasOpen = Boolean(miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible());
+    if (wasOpen && targetLayout !== currentMiniLayout) {
+      saveMiniPosition(currentMiniLayout, miniWindow.getBounds());
     }
+
+    const win = ensureMiniWindow(targetLayout, targetSurface);
     currentMiniLayout = targetLayout;
-  } else {
-    if (currentMode === 'mini') {
-      saveMiniPosition(currentMiniLayout, mainWindow.getBounds());
-      // Restore pre-Mini Always on Top preference cleanly
-      mainWindow.setAlwaysOnTop(preMiniAlwaysOnTop, preMiniAlwaysOnTop ? 'floating' : 'normal');
+    applyMiniVibrancy(targetSurface);
+
+    const dims = computeMiniBounds(targetLayout);
+    win.setMinimumSize(dims.minW, dims.minH);
+    win.setMaximumSize(dims.maxW, dims.maxH);
+    win.setBounds({ x: dims.x, y: dims.y, width: dims.width, height: dims.height }, false);
+    if (process.env.THREE_THINGS_HIDDEN !== '1') {
+      win.show();
+      win.focus();
     }
+    currentMode = 'mini';
+    return;
+  }
+
+  // Returning to 'all' or 'focus'
+  if (miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible()) {
+    saveMiniPosition(currentMiniLayout, miniWindow.getBounds());
+    miniWindow.hide();
+  }
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setMaximumSize(0, 0);
     mainWindow.setMinimumSize(360, mode === 'focus' ? 420 : 300);
     if (currentMode === 'mini' && savedNormalBounds) {
       mainWindow.setBounds(clampBoundsToWorkArea(savedNormalBounds), false);
+    }
+    if (process.env.THREE_THINGS_HIDDEN !== '1') {
+      if (!mainWindow.isVisible()) mainWindow.show();
+      mainWindow.focus();
     }
   }
   currentMode = mode;
@@ -236,7 +347,7 @@ function buildAppMenu() {
       submenu: [
         { label: 'All Three', click: () => sendMenuCommand('view-all') },
         { label: 'Focus Mode', accelerator: 'CmdOrCtrl+Shift+F', click: () => sendMenuCommand('view-focus') },
-        { label: 'Mini Bar', accelerator: 'CmdOrCtrl+M', click: () => sendMenuCommand('view-mini') },
+        { label: 'Mini HUD', accelerator: 'CmdOrCtrl+M', click: () => sendMenuCommand('view-mini') },
         { type: 'separator' },
         { label: 'Background…', click: () => sendMenuCommand('open-backgrounds') },
         { label: 'Toggle Always on Top', accelerator: 'CmdOrCtrl+Shift+T', click: () => sendMenuCommand('toggle-pin') },
@@ -247,7 +358,7 @@ function buildAppMenu() {
     {
       label: 'Help',
       submenu: [
-        { label: 'Show Introduction', click: () => sendMenuCommand('replay-intro') },
+        { label: 'Replay Welcome', click: () => sendMenuCommand('replay-intro') },
       ],
     },
   ];
@@ -337,7 +448,6 @@ function togglePopover() {
     win.hide();
     return;
   }
-  // Avoid immediate reopen when click on tray icon just blurred the popover
   if (Date.now() - lastPopoverBlurAt < 180) {
     return;
   }
@@ -375,13 +485,10 @@ function buildTray() {
   tray.on('right-click', () => {
     const contextMenu = Menu.buildFromTemplate([
       { label: 'Quick Menu Bar View (⌘⇧3)', click: () => togglePopover() },
-      { label: 'Open Full Window', click: () => { mainWindow?.show(); mainWindow?.focus(); } },
+      { label: 'Open Full Window', click: () => sendMenuCommand('view-all') },
+      { label: 'Open Glass Mini HUD (⌘M)', click: () => sendMenuCommand('view-mini') },
       { type: 'separator' },
-      { label: 'All Three', click: () => sendMenuCommand('view-all') },
       { label: 'Focus Mode', click: () => sendMenuCommand('view-focus') },
-      { label: 'Mini Bar', click: () => sendMenuCommand('view-mini') },
-      { type: 'separator' },
-      { label: 'Toggle Always on Top', click: () => sendMenuCommand('toggle-pin') },
       { type: 'separator' },
       { label: 'Quit Three Things', click: () => { isQuitting = true; app.quit(); } },
     ]);
@@ -392,6 +499,10 @@ function buildTray() {
 function createWindow() {
   const initialBounds = loadWindowBounds();
   savedNormalBounds = initialBounds;
+
+  const savedStore = readJsonSafe(DATA_FILE, BACKUP_FILE);
+  if (savedStore?.appearance?.miniLayout === 'card') currentMiniLayout = 'card';
+  if (savedStore?.appearance?.miniSurface === 'scene') currentMiniSurface = 'scene';
 
   mainWindow = new BrowserWindow({
     ...initialBounds,
@@ -418,6 +529,9 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     if (process.env.THREE_THINGS_HIDDEN === '1') return;
+    const loginSettings =
+      process.platform === 'darwin' ? app.getLoginItemSettings() : { wasOpenedAsHidden: false };
+    if (loginSettings.wasOpenedAsHidden) return;
     mainWindow.show();
   });
 
@@ -427,13 +541,9 @@ function createWindow() {
   }
 
   const persistWindowGeometry = () => {
-    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isFullScreen()) return;
-    if (currentMode === 'mini') {
-      saveMiniPosition(currentMiniLayout, mainWindow.getBounds());
-    } else {
-      savedNormalBounds = mainWindow.getBounds();
-      saveWindowBounds(savedNormalBounds);
-    }
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isFullScreen() || !mainWindow.isVisible()) return;
+    savedNormalBounds = mainWindow.getBounds();
+    saveWindowBounds(savedNormalBounds);
   };
 
   mainWindow.on('resized', persistWindowGeometry);
@@ -462,8 +572,8 @@ ipcMain.handle('store:data-path', () => DATA_FILE);
 
 ipcMain.handle('store:save', (event, storeData) => {
   updateTrayTitleFromStore(storeData);
-  // Broadcast live changes to sibling windows (main <-> menu bar popover)
-  for (const win of [mainWindow, popoverWindow]) {
+  // Broadcast live changes across all sibling windows (main <-> mini HUD <-> menu bar popover)
+  for (const win of [mainWindow, miniWindow, popoverWindow]) {
     if (win && !win.isDestroyed() && win.webContents.id !== event.sender.id) {
       win.webContents.send('store:updated', storeData);
     }
@@ -480,15 +590,16 @@ ipcMain.handle('window:open-main', (_event, mode) => {
   if (popoverWindow && !popoverWindow.isDestroyed()) {
     popoverWindow.hide();
   }
+  if (mode === 'mini') {
+    applyViewModeGeometry('mini', currentMiniLayout, currentMiniSurface);
+    return;
+  }
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow();
   }
-  mainWindow.show();
-  mainWindow.focus();
-  if (mode === 'mini') {
-    mainWindow.webContents.send('menu:command', 'view-mini');
-  } else if (mode === 'all') {
-    mainWindow.webContents.send('menu:command', 'view-all');
+  applyViewModeGeometry(mode === 'focus' ? 'focus' : 'all');
+  if (mode === 'focus' || mode === 'all') {
+    mainWindow.webContents.send('menu:command', mode === 'focus' ? 'view-focus' : 'view-all');
   }
 });
 
@@ -498,20 +609,52 @@ ipcMain.handle('popover:hide', () => {
   }
 });
 
-ipcMain.handle('window:set-view-mode', (_event, mode, miniLayout) => {
-  applyViewModeGeometry(mode, miniLayout);
+ipcMain.handle('window:set-view-mode', (_event, mode, miniLayout, miniSurface) => {
+  applyViewModeGeometry(mode, miniLayout, miniSurface);
 });
 
-ipcMain.handle('window:set-always-on-top', (_event, enabled) => {
-  if (!mainWindow || mainWindow.isDestroyed()) return false;
+ipcMain.handle('window:set-mini-surface', (_event, surface) => {
+  applyMiniVibrancy(surface);
+});
+
+ipcMain.handle('window:set-always-on-top', (event, enabled) => {
+  const target =
+    miniWindow && !miniWindow.isDestroyed() && event.sender.id === miniWindow.webContents.id
+      ? miniWindow
+      : mainWindow;
+  if (!target || target.isDestroyed()) return false;
   const flag = Boolean(enabled);
-  mainWindow.setAlwaysOnTop(flag, flag ? 'floating' : 'normal');
-  return mainWindow.isAlwaysOnTop();
+  target.setAlwaysOnTop(flag, flag ? 'floating' : 'normal');
+  return target.isAlwaysOnTop();
 });
 
-ipcMain.handle('window:get-always-on-top', () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return false;
-  return mainWindow.isAlwaysOnTop();
+ipcMain.handle('window:get-always-on-top', (event) => {
+  const target =
+    miniWindow && !miniWindow.isDestroyed() && event.sender.id === miniWindow.webContents.id
+      ? miniWindow
+      : mainWindow;
+  if (!target || target.isDestroyed()) return false;
+  return target.isAlwaysOnTop();
+});
+
+ipcMain.handle('app:get-login-item', () => {
+  if (process.platform !== 'darwin' && process.platform !== 'win32') return false;
+  try {
+    return Boolean(app.getLoginItemSettings().openAtLogin);
+  } catch {
+    return false;
+  }
+});
+
+ipcMain.handle('app:set-login-item', (_event, enabled) => {
+  if (process.platform !== 'darwin' && process.platform !== 'win32') return false;
+  try {
+    const flag = Boolean(enabled);
+    app.setLoginItemSettings({ openAtLogin: flag, openAsHidden: flag });
+    return Boolean(app.getLoginItemSettings().openAtLogin);
+  } catch {
+    return false;
+  }
 });
 
 ipcMain.handle('file:save-text', async (_event, { defaultFilename, content }) => {
@@ -537,6 +680,11 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
+    if (currentMode === 'mini' && miniWindow && !miniWindow.isDestroyed()) {
+      miniWindow.show();
+      miniWindow.focus();
+      return;
+    }
     if (!mainWindow) return;
     if (!mainWindow.isVisible()) mainWindow.show();
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -553,15 +701,24 @@ if (!gotLock) {
     createWindow();
     if (process.platform === 'darwin') {
       ensurePopoverWindow();
+      ensureMiniWindow(currentMiniLayout, currentMiniSurface);
       try {
         globalShortcut.register('CommandOrControl+Shift+3', () => togglePopover());
       } catch {
         // Non-fatal if shortcut is already claimed
       }
+      // Refresh Menu Bar counter cleanly across midnight & sleep/wake
+      trayRefreshInterval = setInterval(() => {
+        updateTrayTitleFromStore(readJsonSafe(DATA_FILE, BACKUP_FILE));
+      }, 60_000);
+      powerMonitor.on('resume', () => {
+        updateTrayTitleFromStore(readJsonSafe(DATA_FILE, BACKUP_FILE));
+      });
     }
   });
 
   app.on('will-quit', () => {
+    if (trayRefreshInterval) clearInterval(trayRefreshInterval);
     globalShortcut.unregisterAll();
   });
 
@@ -570,6 +727,11 @@ if (!gotLock) {
   });
 
   app.on('activate', () => {
+    if (currentMode === 'mini' && miniWindow && !miniWindow.isDestroyed()) {
+      miniWindow.show();
+      miniWindow.focus();
+      return;
+    }
     if (!mainWindow || mainWindow.isDestroyed()) {
       createWindow();
     } else {

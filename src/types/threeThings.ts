@@ -8,6 +8,8 @@ export type ViewMode = 'all' | 'focus' | 'mini';
 
 export type MiniLayout = 'bar' | 'card';
 
+export type MiniSurface = 'glass' | 'scene';
+
 export type BackdropId =
   | 'horizon'
   | 'dunes'
@@ -58,6 +60,7 @@ export interface AppearanceSettings {
   soundEnabled: boolean;
   reducedMotion: boolean;
   miniLayout: MiniLayout;
+  miniSurface: MiniSurface;
 }
 
 export interface ThreeThingsStore {
@@ -77,6 +80,7 @@ export interface ThreeThingsStore {
   notesUndo?: string;
   appearance: AppearanceSettings;
   introDismissed: boolean;
+  miniTipDismissed?: boolean;
   updatedAt: string;
 }
 
@@ -102,9 +106,16 @@ export interface ElectronBridge {
   platform: string;
   loadStore: () => Promise<ThreeThingsStore | null>;
   saveStore: (store: ThreeThingsStore) => Promise<{ ok: boolean; error?: string }>;
-  setViewMode: (mode: ViewMode, miniLayout?: MiniLayout) => Promise<void>;
+  setViewMode: (
+    mode: ViewMode,
+    miniLayout?: MiniLayout,
+    miniSurface?: MiniSurface
+  ) => Promise<void>;
+  setMiniSurface: (surface: MiniSurface) => Promise<void>;
   setAlwaysOnTop: (enabled: boolean) => Promise<boolean>;
   getAlwaysOnTop: () => Promise<boolean>;
+  getLoginItem: () => Promise<boolean>;
+  setLoginItem: (enabled: boolean) => Promise<boolean>;
   saveTextFile: (
     defaultFilename: string,
     content: string

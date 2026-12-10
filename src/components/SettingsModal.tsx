@@ -17,6 +17,7 @@ interface SettingsModalProps {
   onUpdateAppearance: (patch: Partial<AppearanceSettings>) => void;
   onToggleAlwaysOnTop: () => void;
   onOpenBackgrounds: () => void;
+  onReplayWelcome: () => void;
 }
 
 export function SettingsModal({
@@ -28,14 +29,19 @@ export function SettingsModal({
   onUpdateAppearance,
   onToggleAlwaysOnTop,
   onOpenBackgrounds,
+  onReplayWelcome,
 }: SettingsModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [status, setStatus] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const [openAtLogin, setOpenAtLogin] = useState<boolean>(false);
 
   useEffect(() => {
     if (!open) {
       setStatus(null);
       return;
+    }
+    if (window.threeThingsBridge?.getLoginItem) {
+      void window.threeThingsBridge.getLoginItem().then((val) => setOpenAtLogin(Boolean(val)));
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -151,6 +157,30 @@ export function SettingsModal({
             <ChevronRight className="w-4 h-4 text-[#c4c9cf]" aria-hidden="true" />
           </button>
 
+          {window.threeThingsBridge?.setLoginItem && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={openAtLogin}
+              onClick={() => {
+                const next = !openAtLogin;
+                setOpenAtLogin(next);
+                void window.threeThingsBridge?.setLoginItem(next).then((res) => setOpenAtLogin(Boolean(res)));
+              }}
+              className={actionRowClass}
+            >
+              <div>
+                <span className="block">Open at login</span>
+                <span className="block text-[12px] font-normal text-[#c4c9cf]">
+                  Start quietly in your Menu Bar when you wake your Mac
+                </span>
+              </div>
+              <span className="font-mono-num text-[12px] text-[#c4c9cf]">
+                {openAtLogin ? 'On' : 'Off'}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             role="switch"
@@ -261,11 +291,25 @@ export function SettingsModal({
             </p>
           )}
 
-          {dataPath && (
-            <p className="mt-4 pt-3 border-t border-[#f2f3ef]/12 font-mono-num text-[11px] text-[#c4c9cf]/75 break-all">
-              File: {dataPath}
-            </p>
-          )}
+          <div className="mt-4 pt-3 border-t border-[#f2f3ef]/12 flex items-center justify-between gap-3">
+            {dataPath ? (
+              <p className="font-mono-num text-[11px] text-[#c4c9cf]/70 truncate" title={dataPath}>
+                {dataPath}
+              </p>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onReplayWelcome();
+              }}
+              className="shrink-0 text-[12px] text-[#c4c9cf] hover:text-white underline underline-offset-4 transition-colors"
+            >
+              Replay welcome
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -12,9 +12,9 @@ Everything saves locally on your Mac in plain JSON. Free, offline, and no accoun
 
 ## Get it for Mac
 
-**[Download Three Things 1.0.0 Preview 2 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.2/ThreeThings-1.0.0-preview.2-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
+**[Download Three Things 1.0.0 Preview 3 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.3/ThreeThings-1.0.0-preview.3-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
 
-1. Unzip **`ThreeThings-1.0.0-preview.2-mac-arm64.zip`** and drag **`Three Things.app`** into **Applications**.
+1. Unzip **`ThreeThings-1.0.0-preview.3-mac-arm64.zip`** and drag **`Three Things.app`** into **Applications**.
 2. **First launch:** This preview build is not yet notarized by Apple, so macOS will ask once before opening it. Right-click **`Three Things.app`**, click **Open**, and click **Open** again. *(On macOS Sequoia, open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.)*
 
 ## Why I built it
@@ -29,7 +29,12 @@ Three Things stays small on purpose. Every morning starts blank. Yesterday stays
 
 **Two spaces, one keystroke apart.** Keep **Personal** (`⌘1`) and **Work** (`⌘2`) completely separate so grocery runs and quarterly reviews never share a screen.
 
-**Keep your three in sight without another tab.** Tap `⌘M` to shrink the window into a floating **Mini** ribbon bar or compact corner card that stays on top of whatever you are doing. Or press `⌘⇧3` from any app to drop down the **Menu Bar** quick view and check something off in two seconds.
+**Keep your three in sight without another tab.** Tap `⌘M` to switch into a frameless **Frosted Glass Mini HUD** (horizontal ribbon bar or 2-line corner card) that floats over whatever you are working on, with a 1-click toggle between translucent macOS Glass and your backdrop Scene. Or press `⌘⇧3` from any app to drop down the **Menu Bar** quick view and check something off in two seconds.
+
+<p align="center">
+  <img src="screenshots/mini-glass-bar.png" alt="Three Things floating Frosted Glass Mini HUD bar" width="620" /><br />
+  <sub><strong>Floating Frosted Glass Mini HUD (<code>⌘M</code>)</strong>: native macOS translucency, hover-only controls, and instant Glass / Scene or Bar / Card switching.</sub>
+</p>
 
 **A calmer backdrop for the screen you stare at all day.** Switch between 8 full-bleed photographs (including **Horizon** and **Cobalt Glow**), 3 daylight watercolor paintings, and 4 textured solids (**Graphite**, **Paper**, **Sage**, **Sky**). Every image ships inside the app and works offline.
 

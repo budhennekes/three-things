@@ -5,10 +5,13 @@ contextBridge.exposeInMainWorld('threeThingsBridge', {
   platform: process.platform,
   loadStore: () => ipcRenderer.invoke('store:load'),
   saveStore: (store) => ipcRenderer.invoke('store:save', store),
-  setViewMode: (mode, miniLayout) =>
-    ipcRenderer.invoke('window:set-view-mode', mode, miniLayout),
+  setViewMode: (mode, miniLayout, miniSurface) =>
+    ipcRenderer.invoke('window:set-view-mode', mode, miniLayout, miniSurface),
+  setMiniSurface: (surface) => ipcRenderer.invoke('window:set-mini-surface', surface),
   setAlwaysOnTop: (enabled) => ipcRenderer.invoke('window:set-always-on-top', enabled),
   getAlwaysOnTop: () => ipcRenderer.invoke('window:get-always-on-top'),
+  getLoginItem: () => ipcRenderer.invoke('app:get-login-item'),
+  setLoginItem: (enabled) => ipcRenderer.invoke('app:set-login-item', enabled),
   saveTextFile: (defaultFilename, content) =>
     ipcRenderer.invoke('file:save-text', { defaultFilename, content }),
   shareText: (text) => ipcRenderer.invoke('share:text', text),

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, History } from 'lucide-react';
+import { ChevronLeft, ChevronRight, History, X } from 'lucide-react';
 import { getBackdropById } from './constants/backdrops';
 import {
   AppearanceSettings,
   Horizon,
   MiniLayout,
+  MiniSurface,
   PeriodHorizon,
   Space,
   ThreeThingsStore,
@@ -28,6 +29,7 @@ import {
   normalizeStore,
   removeExtraTask,
   reorderPriorities,
+  rollPeriodKeysForward,
   saveStoreLocal,
   stepPeriodKey,
   toggleExtraTaskDone,
@@ -115,11 +117,13 @@ export default function App() {
     };
   }, [store.appearance.backdrop, displayedBackdropId]);
 
-  const isPopoverMode =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('popover') === '1';
+  const searchParams =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const isPopoverMode = searchParams?.get('popover') === '1';
+  const isMiniWindowMode = searchParams?.get('mini') === '1';
 
   const rowInputRefs = useRef<(HTMLTextAreaElement | null)[]>([null, null, null]);
+  const prevNowRef = useRef<Date>(now);
   const saveTimerRef = useRef<number | null>(null);
   const skipNextPersistRef = useRef(false);
   const isMacElectron = Boolean(
@@ -151,10 +155,21 @@ export default function App() {
     };
   }, []);
 
-  // Refresh date label passively every minute without switching or clearing active writing
+  // Refresh clock every minute AND automatically roll current today/week/month forward across midnight
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(timer);
+    const tick = () => {
+      const nextNow = new Date();
+      const prevNow = prevNowRef.current;
+      prevNowRef.current = nextNow;
+      setNow(nextNow);
+      setPeriodKeys((prev) => rollPeriodKeysForward(prev, prevNow, nextNow));
+    };
+    const timer = window.setInterval(tick, 60_000);
+    window.addEventListener('focus', tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', tick);
+    };
   }, []);
 
   // Receive live updates from sibling Electron window (main <-> menu bar popover)
@@ -269,33 +284,63 @@ export default function App() {
         const firstUnfinished = currentItems.findIndex((i) => i.text.trim() && !i.done);
         setFocusedIndex((firstUnfinished >= 0 ? firstUnfinished : 0) as 0 | 1 | 2);
       }
-      if (nextMode === 'mini' && viewMode !== 'mini') {
+      if (nextMode === 'mini') {
         setMiniFloatingPin(true);
+        const layoutToUse = overrideMiniLayout ?? store.appearance.miniLayout;
+        const surfaceToUse = store.appearance.miniSurface;
+        if (window.threeThingsBridge) {
+          void window.threeThingsBridge.setViewMode('mini', layoutToUse, surfaceToUse);
+          return;
+        }
+        setViewMode('mini');
+        return;
       }
-      const layoutToUse = overrideMiniLayout ?? store.appearance.miniLayout;
       setViewMode(nextMode);
-      void window.threeThingsBridge?.setViewMode(nextMode, layoutToUse);
+      void window.threeThingsBridge?.setViewMode(
+        nextMode,
+        store.appearance.miniLayout,
+        store.appearance.miniSurface
+      );
     },
-    [horizon, currentItems, viewMode, store.appearance.miniLayout]
+    [horizon, currentItems, store.appearance.miniLayout, store.appearance.miniSurface]
   );
 
-  const handleOpenFocusForItem = useCallback((index: 0 | 1 | 2) => {
-    setFocusedIndex(index);
-    setViewMode('focus');
-    void window.threeThingsBridge?.setViewMode('focus');
-  }, []);
+  const handleOpenFocusForItem = useCallback(
+    (index: 0 | 1 | 2) => {
+      if (isMiniWindowMode && window.threeThingsBridge) {
+        void window.threeThingsBridge.openMainWindow('focus');
+        return;
+      }
+      setFocusedIndex(index);
+      setViewMode('focus');
+      void window.threeThingsBridge?.setViewMode('focus');
+    },
+    [isMiniWindowMode]
+  );
 
-  const handleMiniLayoutChange = useCallback((nextLayout: MiniLayout) => {
+  const handleMiniLayoutChange = useCallback(
+    (nextLayout: MiniLayout) => {
+      setStore((prev) => ({
+        ...prev,
+        appearance: { ...prev.appearance, miniLayout: nextLayout },
+        updatedAt: new Date().toISOString(),
+      }));
+      void window.threeThingsBridge?.setViewMode('mini', nextLayout, store.appearance.miniSurface);
+    },
+    [store.appearance.miniSurface]
+  );
+
+  const handleMiniSurfaceChange = useCallback((nextSurface: MiniSurface) => {
     setStore((prev) => ({
       ...prev,
-      appearance: { ...prev.appearance, miniLayout: nextLayout },
+      appearance: { ...prev.appearance, miniSurface: nextSurface },
       updatedAt: new Date().toISOString(),
     }));
-    void window.threeThingsBridge?.setViewMode('mini', nextLayout);
+    void window.threeThingsBridge?.setMiniSurface(nextSurface);
   }, []);
 
   const handleToggleAlwaysOnTop = useCallback(() => {
-    if (viewMode === 'mini') {
+    if (isMiniWindowMode || viewMode === 'mini') {
       setMiniFloatingPin((prev) => {
         const next = !prev;
         void window.threeThingsBridge?.setAlwaysOnTop(next);
@@ -312,7 +357,7 @@ export default function App() {
         updatedAt: new Date().toISOString(),
       };
     });
-  }, [viewMode]);
+  }, [isMiniWindowMode, viewMode]);
 
   const handleJumpToCurrentPeriod = useCallback(() => {
     setPeriodKeys((prev) => ({
@@ -369,7 +414,11 @@ export default function App() {
       }
       if (mod && key === 'm' && !e.shiftKey) {
         e.preventDefault();
-        handleViewModeChange(viewMode === 'mini' ? 'all' : 'mini');
+        if (isMiniWindowMode) {
+          void window.threeThingsBridge?.openMainWindow('all');
+        } else {
+          handleViewModeChange(viewMode === 'mini' ? 'all' : 'mini');
+        }
         return;
       }
       if (mod && e.shiftKey && key === 't') {
@@ -399,11 +448,15 @@ export default function App() {
         !historyOpen &&
         !backgroundsOpen &&
         !shareOpen &&
-        !settingsOpen &&
-        viewMode !== 'all'
+        !settingsOpen
       ) {
-        e.preventDefault();
-        handleViewModeChange('all');
+        if (isMiniWindowMode) {
+          e.preventDefault();
+          void window.threeThingsBridge?.openMainWindow('all');
+        } else if (viewMode !== 'all') {
+          e.preventDefault();
+          handleViewModeChange('all');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -538,6 +591,49 @@ export default function App() {
     );
   }
 
+  if (isMiniWindowMode) {
+    const isGlassSurface = store.appearance.miniSurface === 'glass';
+    return (
+      <div
+        className="relative flex h-full w-full flex-col overflow-hidden rounded-[14px]"
+        style={
+          {
+            '--tt-text': isGlassSurface ? '#f7f4ec' : backdrop.textColor,
+            '--tt-muted': isGlassSurface ? 'rgba(222, 229, 238, 0.68)' : backdrop.mutedColor,
+            '--tt-line': isGlassSurface ? 'rgba(255, 255, 255, 0.13)' : backdrop.lineColor,
+            '--tt-hover-bg': isGlassSurface ? 'rgba(255, 255, 255, 0.12)' : backdrop.hoverBg,
+            color: isGlassSurface ? '#f7f4ec' : backdrop.textColor,
+          } as React.CSSProperties
+        }
+      >
+        {!isGlassSurface && (
+          <BackgroundStage backdrop={backdrop} scrim={store.appearance.scrim} />
+        )}
+        <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
+          <MiniView
+            space={activeSpace}
+            onSpaceChange={(s) => setStore((prev) => ({ ...prev, activeSpace: s }))}
+            horizon={activePeriodHorizon}
+            onCycleHorizon={handleCycleMiniHorizon}
+            layout={store.appearance.miniLayout}
+            onChangeLayout={handleMiniLayoutChange}
+            surface={store.appearance.miniSurface}
+            onChangeSurface={handleMiniSurfaceChange}
+            items={currentItems}
+            onChangeText={handleChangePriorityText}
+            onToggleDone={handleTogglePriorityDone}
+            onOpenFocus={handleOpenFocusForItem}
+            onExpand={() => void window.threeThingsBridge?.openMainWindow('all')}
+            alwaysOnTop={miniFloatingPin}
+            onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
+            isLight={isLight}
+            isStandaloneWindow={true}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="relative flex h-full w-full flex-col overflow-hidden"
@@ -556,7 +652,7 @@ export default function App() {
         scrim={store.appearance.scrim}
       />
       <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
-      {/* Floating Mini Bar or Corner Card */}
+      {/* Floating Mini Bar or Corner Card (web preview fallback) */}
       {viewMode === 'mini' ? (
         <MiniView
           space={activeSpace}
@@ -565,6 +661,8 @@ export default function App() {
           onCycleHorizon={handleCycleMiniHorizon}
           layout={store.appearance.miniLayout}
           onChangeLayout={handleMiniLayoutChange}
+          surface={store.appearance.miniSurface}
+          onChangeSurface={handleMiniSurfaceChange}
           items={currentItems}
           onChangeText={handleChangePriorityText}
           onToggleDone={handleTogglePriorityDone}
@@ -573,18 +671,14 @@ export default function App() {
           alwaysOnTop={miniFloatingPin}
           onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
           isLight={isLight}
-          isMacElectron={isMacElectron}
+          isStandaloneWindow={false}
         />
       ) : (
         <>
           <TopBar
             viewMode={viewMode}
             onViewModeChange={handleViewModeChange}
-            alwaysOnTop={store.appearance.alwaysOnTop}
-            onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
             onOpenCommand={() => setCommandOpen(true)}
-            onToggleHelp={() => setIntroStep((s) => (s ? null : 1))}
-            helpActive={introStep !== null}
             onOpenSettings={() => setSettingsOpen(true)}
             isLight={isLight}
             isMacElectron={isMacElectron}
@@ -739,12 +833,29 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Inline 2-step intro */}
+                    {/* Interactive 2-step first-run welcome */}
                     {introStep !== null && (
                       <InlineIntro
                         step={introStep}
+                        activeBackdropId={store.appearance.backdrop}
+                        onSelectBackdrop={(id) => handleUpdateAppearance({ backdrop: id })}
                         onNext={() => setIntroStep(2)}
                         onBack={() => setIntroStep(1)}
+                        onCommitFirstPriority={(text) => {
+                          setIntroStep(null);
+                          setStore((prev) => {
+                            const updated = updatePriorityText(
+                              prev,
+                              prev.activeSpace,
+                              activePeriodHorizon,
+                              activePeriodKey,
+                              0,
+                              text
+                            );
+                            return { ...updated, introDismissed: true };
+                          });
+                          requestAnimationFrame(() => rowInputRefs.current[1]?.focus());
+                        }}
                         onSkip={dismissIntro}
                         isLight={isLight}
                       />
@@ -805,6 +916,54 @@ export default function App() {
                         />
                       ))}
                     </ol>
+
+                    {/* Quiet contextual tip once user has started writing (dismissible forever) */}
+                    {horizon === 'today' &&
+                      periodMeta.isCurrent &&
+                      introStep === null &&
+                      store.introDismissed &&
+                      !store.miniTipDismissed &&
+                      activeSummary.filledCount >= 2 &&
+                      !activeSummary.allThreeComplete && (
+                        <div className="mt-5 flex items-center justify-center">
+                          <div
+                            className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px]"
+                            style={{
+                              backgroundColor: isLight
+                                ? 'rgba(41, 36, 29, 0.06)'
+                                : 'rgba(247, 243, 233, 0.07)',
+                              color: 'var(--tt-muted)',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStore((prev) => ({ ...prev, miniTipDismissed: true }));
+                                handleViewModeChange('mini');
+                              }}
+                              className="hover:underline underline-offset-4"
+                              style={{ color: 'var(--tt-text)' }}
+                            >
+                              Try Glass Mini (<span className="font-mono-num">⌘M</span>)
+                            </button>
+                            <span aria-hidden="true" className="opacity-45">·</span>
+                            <span>
+                              or Menu Bar from any app (<span className="font-mono-num">⌘⇧3</span>)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStore((prev) => ({ ...prev, miniTipDismissed: true }))
+                              }
+                              aria-label="Dismiss tip"
+                              className="ml-0.5 inline-flex items-center justify-center w-4 h-4 rounded-full hover:bg-white/15 transition-colors"
+                              style={{ color: 'var(--tt-muted)' }}
+                            >
+                              <X className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                     {/* Quiet morning whisper when Today is blank & Yesterday had unfinished items */}
                     {horizon === 'today' &&
@@ -983,6 +1142,11 @@ export default function App() {
         onUpdateAppearance={handleUpdateAppearance}
         onToggleAlwaysOnTop={handleToggleAlwaysOnTop}
         onOpenBackgrounds={() => setBackgroundsOpen(true)}
+        onReplayWelcome={() => {
+          setHorizon('today');
+          if (viewMode !== 'all') handleViewModeChange('all');
+          setIntroStep(1);
+        }}
       />
 
       <CommandPalette

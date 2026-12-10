@@ -621,6 +621,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   soundEnabled: true,
   reducedMotion: false,
   miniLayout: 'bar',
+  miniSurface: 'glass',
 };
 
 export function createFreshStore(now: Date = new Date()): ThreeThingsStore {
@@ -634,6 +635,7 @@ export function createFreshStore(now: Date = new Date()): ThreeThingsStore {
     undoSnapshots: {},
     appearance: { ...DEFAULT_APPEARANCE },
     introDismissed: false,
+    miniTipDismissed: false,
     updatedAt: now.toISOString(),
   };
 }
@@ -680,8 +682,10 @@ export function normalizeStore(raw: unknown, now: Date = new Date()): ThreeThing
           : true,
       reducedMotion: Boolean(parsed.appearance?.reducedMotion),
       miniLayout: parsed.appearance?.miniLayout === 'card' ? 'card' : 'bar',
+      miniSurface: parsed.appearance?.miniSurface === 'scene' ? 'scene' : 'glass',
     },
     introDismissed: Boolean(parsed.introDismissed),
+    miniTipDismissed: Boolean(parsed.miniTipDismissed),
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : now.toISOString(),
   };
 }
@@ -785,4 +789,30 @@ export function getYesterdayUnfinishedCount(
   const yesterdayKey = stepPeriodKey('today', todayKey, -1);
   const items = getListItems(store, space, 'today', yesterdayKey);
   return items.filter((item) => item.text.trim().length > 0 && !item.done).length;
+}
+
+/**
+ * Automatically advances active period keys across midnight (or week/month boundary)
+ * when the user was viewing the current period—while leaving deliberate historical
+ * browsing untouched.
+ */
+export function rollPeriodKeysForward(
+  periodKeys: Record<PeriodHorizon, string>,
+  prevNow: Date,
+  nextNow: Date
+): Record<PeriodHorizon, string> {
+  const prevToday = getPeriodKey('today', prevNow);
+  const nextToday = getPeriodKey('today', nextNow);
+  if (prevToday === nextToday) return periodKeys;
+
+  const prevWeek = getPeriodKey('week', prevNow);
+  const nextWeek = getPeriodKey('week', nextNow);
+  const prevMonth = getPeriodKey('month', prevNow);
+  const nextMonth = getPeriodKey('month', nextNow);
+
+  return {
+    today: periodKeys.today === prevToday ? nextToday : periodKeys.today,
+    week: periodKeys.week === prevWeek ? nextWeek : periodKeys.week,
+    month: periodKeys.month === prevMonth ? nextMonth : periodKeys.month,
+  };
 }
