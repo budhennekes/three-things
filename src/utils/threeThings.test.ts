@@ -94,6 +94,7 @@ test('Share payload exports ONLY active space and period—never notes or other 
     today,
     getListItems(store, 'personal', 'today', today)
   );
+  assert.match(payload, /^In Threes\n/);
   assert.match(payload, /Walk at sunrise/);
   assert.doesNotMatch(payload, /Secret work item/);
   assert.doesNotMatch(payload, /Private personal note/);
@@ -108,10 +109,13 @@ test('non-overwriting backup restore adds missing dates and preserves existing w
   backupStore = updatePriorityText(backupStore, 'personal', 'today', day2, 0, 'Old version');
   backupStore = updateNotesText(backupStore, 'Backup notes');
   const backup = createBackupPayload(backupStore);
+  assert.equal(backup.app, 'In Threes');
 
+  // Legacy Three Things backup files still restore cleanly
+  const legacyBackup = { ...backup, app: 'Three Things' as const };
   let current = createFreshStore();
   current = updatePriorityText(current, 'personal', 'today', day2, 0, 'Newer writing');
-  const result = mergeBackupNonOverwriting(current, backup);
+  const result = mergeBackupNonOverwriting(current, legacyBackup);
 
   assert.equal(result.addedLists, 1);
   assert.equal(result.skippedExistingLists, 1);

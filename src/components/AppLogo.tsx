@@ -5,7 +5,7 @@ interface AppLogoProps {
 }
 
 /**
- * Exact Three Things brand mark from assets/brand/mark.json:
+ * In Threes brand mark (three calm horizontal bars in warm ochre, sage green, and horizon blue):
  * Three equal-length bars (ochre, distinct green, blue) inside a quiet,
  * light/dark-aware plain tile with crisp edge separation over photography.
  */

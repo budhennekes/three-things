@@ -50,7 +50,7 @@ export function ShareModal({
   };
 
   const handleSaveText = async () => {
-    const filename = `three-things-${space}-${periodKey}.txt`;
+    const filename = `in-threes-${space}-${periodKey}.txt`;
     if (window.threeThingsBridge) {
       const res = await window.threeThingsBridge.saveTextFile(filename, payload + '\n');
       if (!res.canceled) {

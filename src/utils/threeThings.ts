@@ -475,11 +475,11 @@ export function formatSharePayload(
     .filter((line): line is string => line !== null);
 
   const body = lines.length > 0 ? lines.join('\n') : '(No priorities written yet)';
-  return `Three Things\n${spaceLabel} · ${periodPrefix}\n\n${body}`;
+  return `In Threes\n${spaceLabel} · ${periodPrefix}\n\n${body}`;
 }
 
 export function formatReadableJournal(store: ThreeThingsStore): string {
-  const sections: string[] = ['Three Things — Readable Export', ''];
+  const sections: string[] = ['In Threes — Readable Export', ''];
   const keys = Object.keys(store.lists).sort();
 
   for (const key of keys) {
@@ -517,7 +517,7 @@ export function formatReadableJournal(store: ThreeThingsStore): string {
 
 export function createBackupPayload(store: ThreeThingsStore): BackupPayload {
   return {
-    app: 'Three Things',
+    app: 'In Threes',
     version: store.version,
     exportedAt: new Date().toISOString(),
     lists: store.lists,
@@ -548,7 +548,7 @@ export function mergeBackupNonOverwriting(
   rawBackup: unknown
 ): RestoreResult {
   if (typeof rawBackup !== 'object' || rawBackup === null) {
-    throw new Error('This file is not a valid Three Things backup.');
+    throw new Error('This file is not a valid In Threes backup.');
   }
 
   const candidate = rawBackup as Partial<BackupPayload>;

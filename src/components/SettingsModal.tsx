@@ -73,7 +73,7 @@ export function SettingsModal({
   const handleBackup = () => {
     const payload = createBackupPayload(store);
     void downloadFile(
-      `three-things-backup-${toLocalDateKey(new Date())}.json`,
+      `in-threes-backup-${toLocalDateKey(new Date())}.json`,
       JSON.stringify(payload, null, 2) + '\n',
       'application/json;charset=utf-8'
     );
@@ -81,7 +81,7 @@ export function SettingsModal({
 
   const handleExportText = () => {
     void downloadFile(
-      `three-things-export-${toLocalDateKey(new Date())}.txt`,
+      `in-threes-export-${toLocalDateKey(new Date())}.txt`,
       formatReadableJournal(store),
       'text/plain;charset=utf-8'
     );

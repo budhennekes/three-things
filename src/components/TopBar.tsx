@@ -58,14 +58,14 @@ export function TopBar({
         type="button"
         onClick={() => onViewModeChange('all')}
         className="app-no-drag flex items-center gap-2.5 rounded-lg py-1 pr-2 text-left shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2"
-        aria-label="Three Things — All three view"
+        aria-label="In Threes — All three view"
       >
         <AppLogo isLight={isLight} size={26} />
         <span
           className="hidden sm:inline text-[13px] font-medium tracking-[-0.01em]"
           style={{ color: 'var(--tt-text)' }}
         >
-          Three Things
+          In Threes
         </span>
       </button>
 

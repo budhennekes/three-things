@@ -14,17 +14,49 @@ const {
 const fs = require('node:fs');
 const path = require('node:path');
 
-// Store data in standard macOS Application Support/Three Things (uses three-things-data.json, separate from legacy files)
+// Store data in standard macOS Application Support/In Threes
+// Automatically migrates existing Three Things data on first launch (non-destructive copy)
+app.setName('In Threes');
 const customDataDir =
+  process.env.IN_THREES_DATA_DIR ||
   process.env.THREE_THINGS_DATA_DIR ||
-  path.join(app.getPath('appData'), 'Three Things');
+  path.join(app.getPath('appData'), 'In Threes');
 fs.mkdirSync(customDataDir, { recursive: true });
 app.setPath('userData', customDataDir);
 
-const DATA_FILE = path.join(customDataDir, 'three-things-data.json');
-const BACKUP_FILE = path.join(customDataDir, 'three-things-data.bak.json');
+const DATA_FILE = path.join(customDataDir, 'in-threes-data.json');
+const BACKUP_FILE = path.join(customDataDir, 'in-threes-data.bak.json');
 const BOUNDS_FILE = path.join(customDataDir, 'window-state.json');
 const MINI_BOUNDS_FILE = path.join(customDataDir, 'mini-window-state.json');
+const LEGACY_DATA_DIR =
+  process.env.IN_THREES_LEGACY_DIR ||
+  path.join(app.getPath('appData'), 'Three Things');
+
+function migrateLegacyThreeThingsDataIfNeeded() {
+  if (fs.existsSync(DATA_FILE)) return;
+  if (path.resolve(LEGACY_DATA_DIR) === path.resolve(customDataDir)) return;
+  const legacyPrimary = path.join(LEGACY_DATA_DIR, 'three-things-data.json');
+  const legacyBackup = path.join(LEGACY_DATA_DIR, 'three-things-data.bak.json');
+  for (const candidate of [legacyPrimary, legacyBackup]) {
+    if (!fs.existsSync(candidate)) continue;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        const tmpPath = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
+        fs.writeFileSync(tmpPath, JSON.stringify(parsed, null, 2) + '\n', 'utf8');
+        fs.renameSync(tmpPath, DATA_FILE);
+        return;
+      }
+    } catch {
+      // Fall through to legacy backup if primary is unreadable
+    }
+  }
+}
+
+migrateLegacyThreeThingsDataIfNeeded();
+
+const isHiddenRun = () =>
+  process.env.IN_THREES_HIDDEN === '1' || process.env.THREE_THINGS_HIDDEN === '1';
 
 const MAIN_MIN_WIDTH = 520;
 const MAIN_MIN_HEIGHT = 520;
@@ -148,7 +180,7 @@ function resetMainWindowSize() {
     }
     mainWindow.setMinimumSize(MAIN_MIN_WIDTH, MAIN_MIN_HEIGHT);
     mainWindow.setBounds(fresh, false);
-    if (process.env.THREE_THINGS_HIDDEN !== '1') {
+    if (!isHiddenRun()) {
       mainWindow.show();
       mainWindow.focus();
     }
@@ -168,10 +200,10 @@ function sendMenuCommand(command) {
   if (miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible()) {
     miniWindow.hide();
   }
-  if (!mainWindow.isVisible() && process.env.THREE_THINGS_HIDDEN !== '1') {
+  if (!mainWindow.isVisible() && !isHiddenRun()) {
     mainWindow.show();
   }
-  if (process.env.THREE_THINGS_HIDDEN !== '1') {
+  if (!isHiddenRun()) {
     mainWindow.focus();
   }
   mainWindow.webContents.send('menu:command', command);
@@ -373,7 +405,7 @@ function showMiniWindowWithLayout(targetLayout, targetSurface) {
   const dims = computeMiniBounds(targetLayout);
   applyMiniWindowBoundsSafely(win, dims);
 
-  if (process.env.THREE_THINGS_HIDDEN !== '1') {
+  if (!isHiddenRun()) {
     win.show();
     win.focus();
   }
@@ -421,7 +453,7 @@ function applyViewModeGeometry(mode, miniLayout = currentMiniLayout, miniSurface
     if (currentMode === 'mini' && savedNormalBounds && isValidMainWindowBounds(savedNormalBounds)) {
       mainWindow.setBounds(clampBoundsToWorkArea(savedNormalBounds), false);
     }
-    if (process.env.THREE_THINGS_HIDDEN !== '1') {
+    if (!isHiddenRun()) {
       if (!mainWindow.isVisible()) mainWindow.show();
       mainWindow.focus();
     }
@@ -620,7 +652,7 @@ function buildTray() {
   const img = nativeImage.createFromPath(iconPath);
   img.setTemplateImage(true);
   tray = new Tray(img);
-  tray.setToolTip('Three Things (⌘⇧3)');
+  tray.setToolTip('In Threes (⌘⇧3)');
   updateTrayTitleFromStore(readJsonSafe(DATA_FILE, BACKUP_FILE));
 
   tray.on('click', () => togglePopover());
@@ -633,7 +665,7 @@ function buildTray() {
       { label: 'Focus Mode', click: () => sendMenuCommand('view-focus') },
       { label: 'Reset Window Size (⌘0)', click: () => resetMainWindowSize() },
       { type: 'separator' },
-      { label: 'Quit Three Things', click: () => { isQuitting = true; app.quit(); } },
+      { label: 'Quit In Threes', click: () => { isQuitting = true; app.quit(); } },
     ]);
     tray.popUpContextMenu(contextMenu);
   });
@@ -671,7 +703,7 @@ function createWindow() {
   }
 
   mainWindow.once('ready-to-show', () => {
-    if (process.env.THREE_THINGS_HIDDEN === '1') return;
+    if (isHiddenRun()) return;
     const loginSettings =
       process.platform === 'darwin' ? app.getLoginItemSettings() : { wasOpenedAsHidden: false };
     if (loginSettings.wasOpenedAsHidden) return;
@@ -804,7 +836,7 @@ ipcMain.handle('app:set-login-item', (_event, enabled) => {
 
 ipcMain.handle('file:save-text', async (_event, { defaultFilename, content }) => {
   const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-    defaultPath: defaultFilename || 'three-things.txt',
+    defaultPath: defaultFilename || 'in-threes.txt',
   });
   if (canceled || !filePath) return { ok: false, canceled: true };
   fs.writeFileSync(filePath, String(content || ''), 'utf8');

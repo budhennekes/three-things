@@ -85,7 +85,7 @@ export interface ThreeThingsStore {
 }
 
 export interface BackupPayload {
-  app: 'Three Things';
+  app: 'In Threes' | 'Three Things';
   version: number;
   exportedAt: string;
   lists: Record<string, ThreeItems>;

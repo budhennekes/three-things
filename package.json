@@ -1,7 +1,7 @@
 {
-  "name": "three-things",
-  "productName": "Three Things",
-  "version": "1.0.0-preview.5",
+  "name": "in-threes",
+  "productName": "In Threes",
+  "version": "1.0.0-preview.6",
   "private": true,
   "description": "Three things. Not everything. A calm, keyboard-first macOS daily priority ritual.",
   "main": "electron/main.cjs",
@@ -16,8 +16,8 @@
     "package:mac": "npm run build:web && electron-builder --mac zip"
   },
   "build": {
-    "appId": "com.budhennekes.threethings",
-    "productName": "Three Things",
+    "appId": "app.inthrees.mac",
+    "productName": "In Threes",
     "asar": true,
     "directories": {
       "output": "release"
@@ -43,7 +43,7 @@
       "hardenedRuntime": false,
       "minimumSystemVersion": "13.0"
     },
-    "artifactName": "ThreeThings-${version}-mac-${arch}.${ext}"
+    "artifactName": "InThrees-${version}-mac-${arch}.${ext}"
   },
   "dependencies": {
     "lucide-react": "^0.546.0",
