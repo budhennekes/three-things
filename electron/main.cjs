@@ -26,6 +26,14 @@ const BACKUP_FILE = path.join(customDataDir, 'three-things-data.bak.json');
 const BOUNDS_FILE = path.join(customDataDir, 'window-state.json');
 const MINI_BOUNDS_FILE = path.join(customDataDir, 'mini-window-state.json');
 
+const MAIN_MIN_WIDTH = 520;
+const MAIN_MIN_HEIGHT = 520;
+const MAIN_DEFAULT_WIDTH = 840;
+const MAIN_DEFAULT_HEIGHT = 680;
+
+const MINI_BAR_SPEC = { defaultW: 760, defaultH: 92, minW: 540, maxW: 1120, minH: 88, maxH: 108 };
+const MINI_CARD_SPEC = { defaultW: 360, defaultH: 236, minW: 320, maxW: 480, minH: 212, maxH: 300 };
+
 let mainWindow = null;
 let miniWindow = null;
 let popoverWindow = null;
@@ -37,6 +45,7 @@ let currentMiniLayout = 'bar';
 let currentMiniSurface = 'glass';
 let savedNormalBounds = null;
 let savedMiniPositions = {};
+let isApplyingMiniBounds = false;
 let writeQueue = Promise.resolve();
 let trayRefreshInterval = null;
 
@@ -68,37 +77,82 @@ function readJsonSafe(filePath, fallbackPath) {
   return null;
 }
 
+function getDefaultWindowBounds() {
+  const area = screen.getPrimaryDisplay().workArea;
+  const width = Math.min(MAIN_DEFAULT_WIDTH, Math.max(MAIN_MIN_WIDTH, area.width - 80));
+  const height = Math.min(MAIN_DEFAULT_HEIGHT, Math.max(MAIN_MIN_HEIGHT, area.height - 80));
+  return {
+    x: Math.round(area.x + (area.width - width) / 2),
+    y: Math.round(area.y + (area.height - height) / 2),
+    width: Math.round(width),
+    height: Math.round(height),
+  };
+}
+
 function clampBoundsToWorkArea(bounds) {
   const display = screen.getDisplayMatching(bounds);
   const area = display.workArea;
-  const width = Math.min(Math.max(bounds.width, 360), area.width);
-  const height = Math.min(Math.max(bounds.height, 300), area.height);
+  const width = Math.min(Math.max(bounds.width, MAIN_MIN_WIDTH), area.width);
+  const height = Math.min(Math.max(bounds.height, MAIN_MIN_HEIGHT), area.height);
   const x = Math.min(Math.max(bounds.x, area.x), area.x + area.width - width);
   const y = Math.min(Math.max(bounds.y, area.y), area.y + area.height - height);
   return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
 }
 
+function isValidMainWindowBounds(saved) {
+  if (!saved || typeof saved !== 'object') return false;
+  if (
+    typeof saved.x !== 'number' ||
+    typeof saved.y !== 'number' ||
+    typeof saved.width !== 'number' ||
+    typeof saved.height !== 'number'
+  ) {
+    return false;
+  }
+  // Reject legacy Mini-mode pancake dimensions (e.g. 1400×148) or collapsed windows
+  if (saved.width < MAIN_MIN_WIDTH || saved.height < 480) return false;
+  if (saved.width / saved.height > 4.2) return false;
+  return true;
+}
+
 function loadWindowBounds() {
   const saved = readJsonSafe(BOUNDS_FILE);
-  if (saved && typeof saved.width === 'number' && typeof saved.height === 'number') {
+  if (isValidMainWindowBounds(saved)) {
     return clampBoundsToWorkArea(saved);
   }
-  const area = screen.getPrimaryDisplay().workArea;
-  const width = Math.min(820, area.width - 80);
-  const height = Math.min(680, area.height - 80);
-  return {
-    x: Math.round(area.x + (area.width - width) / 2),
-    y: Math.round(area.y + (area.height - height) / 2),
-    width,
-    height,
-  };
+  const fresh = getDefaultWindowBounds();
+  saveWindowBounds(fresh);
+  return fresh;
 }
 
 function saveWindowBounds(bounds) {
+  if (!isValidMainWindowBounds(bounds)) return;
   try {
     atomicWriteJson(BOUNDS_FILE, bounds);
   } catch {
     // Non-fatal
+  }
+}
+
+function resetMainWindowSize() {
+  const fresh = getDefaultWindowBounds();
+  savedNormalBounds = fresh;
+  saveWindowBounds(fresh);
+  if (miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible()) {
+    miniWindow.hide();
+  }
+  currentMode = 'all';
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isFullScreen()) {
+      mainWindow.setFullScreen(false);
+    }
+    mainWindow.setMinimumSize(MAIN_MIN_WIDTH, MAIN_MIN_HEIGHT);
+    mainWindow.setBounds(fresh, false);
+    if (process.env.THREE_THINGS_HIDDEN !== '1') {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+    mainWindow.webContents.send('menu:command', 'view-all');
   }
 }
 
@@ -114,13 +168,27 @@ function sendMenuCommand(command) {
   if (miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible()) {
     miniWindow.hide();
   }
-  if (!mainWindow.isVisible()) mainWindow.show();
-  mainWindow.focus();
+  if (!mainWindow.isVisible() && process.env.THREE_THINGS_HIDDEN !== '1') {
+    mainWindow.show();
+  }
+  if (process.env.THREE_THINGS_HIDDEN !== '1') {
+    mainWindow.focus();
+  }
   mainWindow.webContents.send('menu:command', command);
 }
 
 function saveMiniPosition(layout, bounds) {
-  savedMiniPositions[layout] = { x: bounds.x, y: bounds.y, width: bounds.width };
+  if (!bounds || typeof bounds.x !== 'number' || typeof bounds.y !== 'number') return;
+  const spec = layout === 'card' ? MINI_CARD_SPEC : MINI_BAR_SPEC;
+  // Ignore bounds that don't match the layout's valid envelope
+  if (bounds.width < spec.minW - 10 || bounds.width > spec.maxW + 10) return;
+  if (bounds.height < spec.minH - 10 || bounds.height > spec.maxH + 10) return;
+  savedMiniPositions[layout] = {
+    x: Math.round(bounds.x),
+    y: Math.round(bounds.y),
+    width: Math.round(bounds.width),
+    height: Math.round(bounds.height),
+  };
   try {
     atomicWriteJson(MINI_BOUNDS_FILE, savedMiniPositions);
   } catch {
@@ -139,14 +207,23 @@ function applyMiniVibrancy(surface) {
 }
 
 function computeMiniBounds(targetLayout) {
-  const base = savedNormalBounds || (mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : loadWindowBounds());
+  const base =
+    savedNormalBounds ||
+    (mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : getDefaultWindowBounds());
   const display = screen.getDisplayMatching(base);
   const area = display.workArea;
   const remembered = savedMiniPositions[targetLayout];
 
   if (targetLayout === 'card') {
-    const width = 348;
-    const height = 216;
+    const s = MINI_CARD_SPEC;
+    const width =
+      typeof remembered?.width === 'number'
+        ? Math.min(Math.max(remembered.width, s.minW), Math.min(s.maxW, area.width - 24))
+        : s.defaultW;
+    const height =
+      typeof remembered?.height === 'number'
+        ? Math.min(Math.max(remembered.height, s.minH), Math.min(s.maxH, area.height - 24))
+        : s.defaultH;
     const x =
       typeof remembered?.x === 'number'
         ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
@@ -155,14 +232,24 @@ function computeMiniBounds(targetLayout) {
       typeof remembered?.y === 'number'
         ? Math.min(Math.max(remembered.y, area.y + 12), area.y + area.height - height - 12)
         : area.y + 24;
-    return { x: Math.round(x), y: Math.round(y), width, height, minW: 310, minH: 196, maxW: 440, maxH: 272 };
+    return {
+      x: Math.round(x),
+      y: Math.round(y),
+      width: Math.round(width),
+      height: Math.round(height),
+      minW: s.minW,
+      minH: s.minH,
+      maxW: Math.min(s.maxW, area.width - 24),
+      maxH: Math.min(s.maxH, area.height - 24),
+    };
   }
 
+  const s = MINI_BAR_SPEC;
   const width =
     typeof remembered?.width === 'number'
-      ? Math.min(Math.max(remembered.width, 520), Math.min(940, area.width - 32))
-      : Math.min(Math.max(base.width, 660), Math.min(760, area.width - 40));
-  const height = 88;
+      ? Math.min(Math.max(remembered.width, s.minW), Math.min(s.maxW, area.width - 32))
+      : Math.min(s.defaultW, area.width - 40);
+  const height = s.defaultH;
   const x =
     typeof remembered?.x === 'number'
       ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
@@ -171,7 +258,38 @@ function computeMiniBounds(targetLayout) {
     typeof remembered?.y === 'number'
       ? Math.min(Math.max(remembered.y, area.y + 12), area.y + area.height - height - 12)
       : area.y + 20;
-  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height, minW: 480, minH: 82, maxW: 1200, maxH: 112 };
+  return {
+    x: Math.round(x),
+    y: Math.round(y),
+    width: Math.round(width),
+    height: Math.round(height),
+    minW: s.minW,
+    minH: s.minH,
+    maxW: Math.min(s.maxW, area.width - 24),
+    maxH: s.maxH,
+  };
+}
+
+function applyMiniWindowBoundsSafely(win, dims) {
+  // CRITICAL macOS NSWindow fix:
+  // Always unconstrain min/max BEFORE calling setBounds so switching
+  // Bar (maxH:108) <-> Card (minH:212) or Card (maxW:480) <-> Bar (minW:540)
+  // never collides with the previous layout's constraints!
+  isApplyingMiniBounds = true;
+  try {
+    win.setMinimumSize(100, 60);
+    win.setMaximumSize(10000, 10000);
+    win.setBounds(
+      { x: dims.x, y: dims.y, width: dims.width, height: dims.height },
+      false
+    );
+    win.setMinimumSize(dims.minW, dims.minH);
+    win.setMaximumSize(dims.maxW, dims.maxH);
+  } finally {
+    setImmediate(() => {
+      isApplyingMiniBounds = false;
+    });
+  }
 }
 
 function ensureMiniWindow(targetLayout = currentMiniLayout, targetSurface = currentMiniSurface) {
@@ -220,6 +338,7 @@ function ensureMiniWindow(targetLayout = currentMiniLayout, targetSurface = curr
   }
 
   const persistMini = () => {
+    if (isApplyingMiniBounds) return;
     if (!miniWindow || miniWindow.isDestroyed() || !miniWindow.isVisible()) return;
     saveMiniPosition(currentMiniLayout, miniWindow.getBounds());
   };
@@ -241,40 +360,52 @@ function ensureMiniWindow(targetLayout = currentMiniLayout, targetSurface = curr
   return miniWindow;
 }
 
+function showMiniWindowWithLayout(targetLayout, targetSurface) {
+  const wasOpen = Boolean(miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible());
+  if (wasOpen && targetLayout !== currentMiniLayout) {
+    saveMiniPosition(currentMiniLayout, miniWindow.getBounds());
+  }
+
+  const win = ensureMiniWindow(targetLayout, targetSurface);
+  currentMiniLayout = targetLayout;
+  applyMiniVibrancy(targetSurface);
+
+  const dims = computeMiniBounds(targetLayout);
+  applyMiniWindowBoundsSafely(win, dims);
+
+  if (process.env.THREE_THINGS_HIDDEN !== '1') {
+    win.show();
+    win.focus();
+  }
+  currentMode = 'mini';
+}
+
 function applyViewModeGeometry(mode, miniLayout = currentMiniLayout, miniSurface = currentMiniSurface) {
   const targetLayout = miniLayout === 'card' ? 'card' : 'bar';
   const targetSurface = miniSurface === 'scene' ? 'scene' : 'glass';
 
   if (mode === 'mini') {
-    if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
       if (mainWindow.isFullScreen()) {
+        // Exit full screen cleanly before hiding mainWindow so macOS never leaves a blank Space
+        mainWindow.once('leave-full-screen', () => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.hide();
+          }
+          showMiniWindowWithLayout(targetLayout, targetSurface);
+        });
         mainWindow.setFullScreen(false);
+        return;
       }
-      if (mainWindow.isVisible()) {
-        savedNormalBounds = mainWindow.getBounds();
-        saveWindowBounds(savedNormalBounds);
-        mainWindow.hide();
+      const b = mainWindow.getBounds();
+      if (isValidMainWindowBounds(b)) {
+        savedNormalBounds = b;
+        saveWindowBounds(b);
       }
+      mainWindow.hide();
     }
 
-    const wasOpen = Boolean(miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible());
-    if (wasOpen && targetLayout !== currentMiniLayout) {
-      saveMiniPosition(currentMiniLayout, miniWindow.getBounds());
-    }
-
-    const win = ensureMiniWindow(targetLayout, targetSurface);
-    currentMiniLayout = targetLayout;
-    applyMiniVibrancy(targetSurface);
-
-    const dims = computeMiniBounds(targetLayout);
-    win.setMinimumSize(dims.minW, dims.minH);
-    win.setMaximumSize(dims.maxW, dims.maxH);
-    win.setBounds({ x: dims.x, y: dims.y, width: dims.width, height: dims.height }, false);
-    if (process.env.THREE_THINGS_HIDDEN !== '1') {
-      win.show();
-      win.focus();
-    }
-    currentMode = 'mini';
+    showMiniWindowWithLayout(targetLayout, targetSurface);
     return;
   }
 
@@ -285,9 +416,9 @@ function applyViewModeGeometry(mode, miniLayout = currentMiniLayout, miniSurface
   }
 
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.setMaximumSize(0, 0);
-    mainWindow.setMinimumSize(360, mode === 'focus' ? 420 : 300);
-    if (currentMode === 'mini' && savedNormalBounds) {
+    // Never touch mainWindow.setMaximumSize — macOS NSWindow handles unconstrained resizing natively
+    mainWindow.setMinimumSize(MAIN_MIN_WIDTH, MAIN_MIN_HEIGHT);
+    if (currentMode === 'mini' && savedNormalBounds && isValidMainWindowBounds(savedNormalBounds)) {
       mainWindow.setBounds(clampBoundsToWorkArea(savedNormalBounds), false);
     }
     if (process.env.THREE_THINGS_HIDDEN !== '1') {
@@ -351,8 +482,19 @@ function buildAppMenu() {
         { type: 'separator' },
         { label: 'Background…', click: () => sendMenuCommand('open-backgrounds') },
         { label: 'Toggle Always on Top', accelerator: 'CmdOrCtrl+Shift+T', click: () => sendMenuCommand('toggle-pin') },
+        { label: 'Reset Window Size', accelerator: 'CmdOrCtrl+0', click: () => resetMainWindowSize() },
         { type: 'separator' },
         { role: 'togglefullscreen' },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'minimize' },
+        { role: 'zoom' },
+        { type: 'separator' },
+        { label: 'Reset Window Size', accelerator: 'CmdOrCtrl+0', click: () => resetMainWindowSize() },
+        ...(isMac ? [{ type: 'separator' }, { role: 'front' }] : []),
       ],
     },
     {
@@ -489,6 +631,7 @@ function buildTray() {
       { label: 'Open Glass Mini HUD (⌘M)', click: () => sendMenuCommand('view-mini') },
       { type: 'separator' },
       { label: 'Focus Mode', click: () => sendMenuCommand('view-focus') },
+      { label: 'Reset Window Size (⌘0)', click: () => resetMainWindowSize() },
       { type: 'separator' },
       { label: 'Quit Three Things', click: () => { isQuitting = true; app.quit(); } },
     ]);
@@ -506,8 +649,8 @@ function createWindow() {
 
   mainWindow = new BrowserWindow({
     ...initialBounds,
-    minWidth: 360,
-    minHeight: 300,
+    minWidth: MAIN_MIN_WIDTH,
+    minHeight: MAIN_MIN_HEIGHT,
     show: false,
     backgroundColor: '#192836',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
@@ -542,8 +685,10 @@ function createWindow() {
 
   const persistWindowGeometry = () => {
     if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isFullScreen() || !mainWindow.isVisible()) return;
-    savedNormalBounds = mainWindow.getBounds();
-    saveWindowBounds(savedNormalBounds);
+    const b = mainWindow.getBounds();
+    if (!isValidMainWindowBounds(b)) return;
+    savedNormalBounds = b;
+    saveWindowBounds(b);
   };
 
   mainWindow.on('resized', persistWindowGeometry);
