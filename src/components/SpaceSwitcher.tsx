@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { Space } from '../types/threeThings';
+import { SubtleNumber } from './Transitions';
 
 interface SpaceSwitcherProps {
   activeSpace: Space;
@@ -61,13 +62,17 @@ export function SpaceSwitcher({
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-[4px] bottom-[4px] left-[4px] w-[calc(50%-4px)] rounded-[8px] transition-transform duration-[170ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`pointer-events-none absolute top-[4px] bottom-[4px] left-[4px] w-[calc(50%-4px)] rounded-[8px] ${
           activeSpace === 'work' ? 'translate-x-full' : 'translate-x-0'
         } ${
           isLight
             ? 'bg-[#30343a] shadow-[0_1px_3px_rgba(0,0,0,0.18),inset_0_1px_rgba(255,255,255,0.12)]'
             : 'bg-[#f4f4f1] shadow-[0_1px_3px_rgba(0,0,0,0.24),inset_0_1px_rgba(255,255,255,0.65)]'
         }`}
+        style={{
+          transition: 'transform var(--tabs-dur) var(--tabs-ease)',
+          willChange: 'transform',
+        }}
       />
 
       {SPACES.map((space) => {
@@ -104,7 +109,7 @@ export function SpaceSwitcher({
             <span>{space.label}</span>
             {showRatio && (
               <span
-                className={`font-mono-num text-[11px] ${
+                className={`inline-flex items-baseline font-mono-num text-[11px] ${
                   selected
                     ? isLight
                       ? 'text-[#fafaf8]/65'
@@ -114,7 +119,8 @@ export function SpaceSwitcher({
                       : 'text-[#e8e9eb]/50'
                 }`}
               >
-                {prog.completed}/{prog.filled}
+                <SubtleNumber value={prog.completed} />
+                <span>/{prog.filled}</span>
               </span>
             )}
           </button>

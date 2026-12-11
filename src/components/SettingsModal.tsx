@@ -7,6 +7,7 @@ import {
   mergeBackupNonOverwriting,
   toLocalDateKey,
 } from '../utils/threeThings';
+import { ModalShell, ToggleSwitch } from './Transitions';
 
 interface SettingsModalProps {
   open: boolean;
@@ -34,26 +35,21 @@ export function SettingsModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [status, setStatus] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [openAtLogin, setOpenAtLogin] = useState<boolean>(false);
+  const [interactedToggles, setInteractedToggles] = useState<Record<string, boolean>>({});
+
+  const markInteracted = (id: string) =>
+    setInteractedToggles((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
 
   useEffect(() => {
     if (!open) {
       setStatus(null);
+      setInteractedToggles({});
       return;
     }
     if (window.threeThingsBridge?.getLoginItem) {
       void window.threeThingsBridge.getLoginItem().then((val) => setOpenAtLogin(Boolean(val)));
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [open]);
 
   const downloadFile = async (filename: string, content: string, mime: string) => {
     if (window.threeThingsBridge) {
@@ -119,17 +115,12 @@ export function SettingsModal({
     'flex w-full items-center justify-between gap-3 min-h-[46px] px-3.5 py-2.5 rounded-[10px] border border-[#f2f3ef]/15 bg-white/[0.04] hover:bg-white/[0.09] text-left text-[13.5px] font-[550] text-[#f2f3ef] transition-colors';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#080d13]/55 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="settings-title"
-      onClick={onClose}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabelledBy="settings-title"
+      panelClassName="w-full max-w-[440px] max-h-[88vh] overflow-y-auto rounded-[16px] bg-[#20262d] p-5 text-[#f2f3ef] border border-[#f2f3ef]/15 shadow-[0_18px_52px_rgba(0,0,0,0.48)]"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[440px] max-h-[88vh] overflow-y-auto rounded-[16px] bg-[#20262d] p-5 text-[#f2f3ef] border border-[#f2f3ef]/15 shadow-[0_18px_52px_rgba(0,0,0,0.48)]"
-      >
         <div className="flex items-center justify-between gap-3">
           <h2 id="settings-title" className="text-[20px] font-[550] tracking-[-0.025em]">
             Settings
@@ -163,6 +154,7 @@ export function SettingsModal({
               role="switch"
               aria-checked={openAtLogin}
               onClick={() => {
+                markInteracted('login');
                 const next = !openAtLogin;
                 setOpenAtLogin(next);
                 void window.threeThingsBridge?.setLoginItem(next).then((res) => setOpenAtLogin(Boolean(res)));
@@ -175,9 +167,7 @@ export function SettingsModal({
                   Start quietly in your Menu Bar when you wake your Mac
                 </span>
               </div>
-              <span className="font-mono-num text-[12px] text-[#c4c9cf]">
-                {openAtLogin ? 'On' : 'Off'}
-              </span>
+              <ToggleSwitch checked={openAtLogin} interacted={Boolean(interactedToggles.login)} />
             </button>
           )}
 
@@ -185,7 +175,10 @@ export function SettingsModal({
             type="button"
             role="switch"
             aria-checked={store.appearance.alwaysOnTop}
-            onClick={onToggleAlwaysOnTop}
+            onClick={() => {
+              markInteracted('pin');
+              onToggleAlwaysOnTop();
+            }}
             className={actionRowClass}
           >
             <div>
@@ -194,18 +187,20 @@ export function SettingsModal({
                 Float above other windows (⌘⇧T)
               </span>
             </div>
-            <span className="font-mono-num text-[12px] text-[#c4c9cf]">
-              {store.appearance.alwaysOnTop ? 'On' : 'Off'}
-            </span>
+            <ToggleSwitch
+              checked={store.appearance.alwaysOnTop}
+              interacted={Boolean(interactedToggles.pin)}
+            />
           </button>
 
           <button
             type="button"
             role="switch"
             aria-checked={store.appearance.soundEnabled}
-            onClick={() =>
-              onUpdateAppearance({ soundEnabled: !store.appearance.soundEnabled })
-            }
+            onClick={() => {
+              markInteracted('sound');
+              onUpdateAppearance({ soundEnabled: !store.appearance.soundEnabled });
+            }}
             className={actionRowClass}
           >
             <div>
@@ -214,18 +209,20 @@ export function SettingsModal({
                 Soft acoustic note when finishing tasks
               </span>
             </div>
-            <span className="font-mono-num text-[12px] text-[#c4c9cf]">
-              {store.appearance.soundEnabled ? 'On' : 'Off'}
-            </span>
+            <ToggleSwitch
+              checked={store.appearance.soundEnabled}
+              interacted={Boolean(interactedToggles.sound)}
+            />
           </button>
 
           <button
             type="button"
             role="switch"
             aria-checked={store.appearance.reducedMotion}
-            onClick={() =>
-              onUpdateAppearance({ reducedMotion: !store.appearance.reducedMotion })
-            }
+            onClick={() => {
+              markInteracted('motion');
+              onUpdateAppearance({ reducedMotion: !store.appearance.reducedMotion });
+            }}
             className={actionRowClass}
           >
             <div>
@@ -234,9 +231,10 @@ export function SettingsModal({
                 Keep transitions still and instant
               </span>
             </div>
-            <span className="font-mono-num text-[12px] text-[#c4c9cf]">
-              {store.appearance.reducedMotion ? 'On' : 'Off'}
-            </span>
+            <ToggleSwitch
+              checked={store.appearance.reducedMotion}
+              interacted={Boolean(interactedToggles.motion)}
+            />
           </button>
         </div>
 
@@ -311,7 +309,6 @@ export function SettingsModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

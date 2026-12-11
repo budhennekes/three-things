@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { PeriodHorizon, Space, ThreeItems } from '../types/threeThings';
 import { formatSharePayload } from '../utils/threeThings';
+import { ModalShell, TextSwap } from './Transitions';
 
 interface ShareModalProps {
   open: boolean;
@@ -32,19 +33,8 @@ export function ShareModal({
     if (!open) {
       setCopied(false);
       setStatus(null);
-      return;
     }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [open]);
 
   const payload = formatSharePayload(space, horizon, periodKey, items);
 
@@ -92,17 +82,12 @@ export function ShareModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#080d13]/55 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="share-title"
-      onClick={onClose}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabelledBy="share-title"
+      panelClassName="w-full max-w-[436px] rounded-[16px] bg-[#20262d] p-5 text-[#f2f3ef] border border-[#f2f3ef]/15 shadow-[0_18px_52px_rgba(0,0,0,0.48)]"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[436px] rounded-[16px] bg-[#20262d] p-5 text-[#f2f3ef] border border-[#f2f3ef]/15 shadow-[0_18px_52px_rgba(0,0,0,0.48)]"
-      >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="share-title" className="text-[20px] font-[550] tracking-[-0.025em]">
@@ -131,7 +116,7 @@ export function ShareModal({
             onClick={handleCopy}
             className="flex w-full items-center justify-between gap-3 min-h-[46px] px-3.5 py-2.5 rounded-[10px] bg-[#f4f4f1] text-[#24282e] hover:bg-white text-[13.5px] font-[600] transition-colors"
           >
-            <span>{copied ? 'Copied' : 'Copy text'}</span>
+            <TextSwap text={copied ? 'Copied' : 'Copy text'} />
             {copied ? (
               <Check className="w-4 h-4" aria-hidden="true" />
             ) : (
@@ -163,7 +148,6 @@ export function ShareModal({
             {status}
           </p>
         )}
-      </div>
-    </div>
+    </ModalShell>
   );
 }

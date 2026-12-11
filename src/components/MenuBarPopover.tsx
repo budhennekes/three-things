@@ -1,4 +1,5 @@
-import { ArrowUpRight, Check } from 'lucide-react';
+import React from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { Space, ThreeItems } from '../types/threeThings';
 import { AppLogo } from './AppLogo';
 
@@ -138,10 +139,11 @@ export function MenuBarPopover({
                       : `Mark "${item.text.trim()}" complete`
                     : `Priority ${idx + 1} empty`
                 }
-                className="flex items-center justify-center w-6 h-6 rounded-[5px] shrink-0 active:scale-[0.94] transition-transform disabled:cursor-default"
+                className="t-check flex items-center justify-center w-6 h-6 rounded-[5px] shrink-0 active:scale-[0.94] transition-transform disabled:cursor-default"
+                style={{ '--check-len': '15' } as React.CSSProperties}
               >
                 <span
-                  className="flex items-center justify-center w-[17px] h-[17px] rounded-[4px] border transition-colors"
+                  className="t-check-box flex items-center justify-center w-[17px] h-[17px] rounded-[4px] border"
                   style={{
                     borderColor: !hasText
                       ? 'rgba(244, 243, 238, 0.16)'
@@ -152,7 +154,16 @@ export function MenuBarPopover({
                     color: '#181d22',
                   }}
                 >
-                  {item.done && <Check className="w-3 h-3 stroke-[2.8]" aria-hidden="true" />}
+                  <svg viewBox="0 0 16 16" fill="none" className="w-3 h-3" aria-hidden="true">
+                    <path
+                      d="M3.2 8.4L6.4 11.6L12.8 4.6"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{ opacity: item.done ? 1 : 0 }}
+                    />
+                  </svg>
                 </span>
               </button>
             </li>

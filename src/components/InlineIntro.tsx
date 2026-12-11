@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { BACKDROPS } from '../constants/backdrops';
 import { BackdropId } from '../types/threeThings';
+import { TextSwap } from './Transitions';
 
 interface InlineIntroProps {
   step: 1 | 2;
@@ -17,10 +18,10 @@ interface InlineIntroProps {
 const STARTER_BACKDROPS: BackdropId[] = ['horizon', 'summer-meadow', 'cobalt-glow', 'paper'];
 
 /**
- * Interactive 20-second first-run welcome:
+ * Interactive 20-second first-run welcome powered by transitions.dev Page side-by-side (08):
  * - Step 1: Pick a backdrop live in 1 click (instant ownership + feel).
  * - Step 2: Write your first priority right there (Do, Don't Show + Endowed Progress).
- * - Sits directly on the real canvas with zero blocking modal and 1-click Skip.
+ * - Smooth 8px + 3px blur slide between Step 1 and Step 2.
  */
 export function InlineIntro({
   step,
@@ -37,8 +38,8 @@ export function InlineIntro({
 
   useEffect(() => {
     if (step === 2) {
-      const id = requestAnimationFrame(() => inputRef.current?.focus());
-      return () => cancelAnimationFrame(id);
+      const id = window.setTimeout(() => inputRef.current?.focus(), 140);
+      return () => window.clearTimeout(id);
     }
   }, [step]);
 
@@ -71,7 +72,13 @@ export function InlineIntro({
           className="font-horizon text-[26px] sm:text-[30px] font-normal leading-[1.18] tracking-[-0.035em]"
           style={{ color: 'var(--tt-text)' }}
         >
-          {step === 1 ? 'Three things. Not everything.' : 'What’s one thing worth finishing today?'}
+          <TextSwap
+            text={
+              step === 1
+                ? 'Three things. Not everything.'
+                : 'What’s one thing worth finishing today?'
+            }
+          />
         </h2>
         <span
           className="font-mono-num text-[11.5px] shrink-0"
@@ -82,8 +89,13 @@ export function InlineIntro({
         </span>
       </div>
 
-      {step === 1 ? (
-        <>
+      {/* transitions.dev 08 · Page side-by-side (stacked in one CSS Grid cell for zero clipping) */}
+      <div className="t-page-slide grid" data-page={String(step)}>
+        <div
+          className="t-page col-start-1 row-start-1"
+          data-page-id="1"
+          aria-hidden={step !== 1}
+        >
           <p
             className="mt-2 max-w-[52ch] text-[14px] leading-[1.55]"
             style={{ color: 'var(--tt-muted)' }}
@@ -104,6 +116,7 @@ export function InlineIntro({
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  tabIndex={step === 1 ? 0 : -1}
                   onClick={() => onSelectBackdrop(b.id)}
                   className={`group relative overflow-hidden rounded-[10px] text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 ${
                     selected
@@ -158,6 +171,7 @@ export function InlineIntro({
           <div className="mt-4 flex items-center gap-3">
             <button
               type="button"
+              tabIndex={step === 1 ? 0 : -1}
               onClick={onNext}
               className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-[8px] text-[13px] font-semibold transition-colors ${primaryBtnClass}`}
             >
@@ -166,6 +180,7 @@ export function InlineIntro({
             </button>
             <button
               type="button"
+              tabIndex={step === 1 ? 0 : -1}
               onClick={onSkip}
               className="h-9 px-2 text-[13px] hover:underline underline-offset-4"
               style={{ color: 'var(--tt-muted)' }}
@@ -173,9 +188,13 @@ export function InlineIntro({
               Skip
             </button>
           </div>
-        </>
-      ) : (
-        <>
+        </div>
+
+        <div
+          className="t-page col-start-1 row-start-1"
+          data-page-id="2"
+          aria-hidden={step !== 2}
+        >
           <p
             className="mt-2 max-w-[52ch] text-[14px] leading-[1.55]"
             style={{ color: 'var(--tt-muted)' }}
@@ -187,6 +206,7 @@ export function InlineIntro({
             <input
               ref={inputRef}
               type="text"
+              tabIndex={step === 2 ? 0 : -1}
               value={firstTask}
               onChange={(e) => setFirstTask(e.target.value)}
               onKeyDown={(e) => {
@@ -209,6 +229,7 @@ export function InlineIntro({
 
             <button
               type="button"
+              tabIndex={step === 2 ? 0 : -1}
               onClick={handleSubmitFirst}
               className={`inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[9px] text-[13px] font-semibold shrink-0 transition-colors ${primaryBtnClass}`}
             >
@@ -220,6 +241,7 @@ export function InlineIntro({
           <div className="mt-2.5 flex items-center gap-4">
             <button
               type="button"
+              tabIndex={step === 2 ? 0 : -1}
               onClick={onBack}
               className="h-8 text-[12.5px] font-medium hover:underline underline-offset-4"
               style={{ color: 'var(--tt-muted)' }}
@@ -228,6 +250,7 @@ export function InlineIntro({
             </button>
             <button
               type="button"
+              tabIndex={step === 2 ? 0 : -1}
               onClick={onSkip}
               className="h-8 text-[12.5px] hover:underline underline-offset-4"
               style={{ color: 'var(--tt-muted)' }}
@@ -235,8 +258,8 @@ export function InlineIntro({
               Skip
             </button>
           </div>
-        </>
-      )}
+        </div>
+      </div>
     </section>
   );
 }

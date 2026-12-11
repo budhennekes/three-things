@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Columns3, Crosshair, Layers, Maximize2, Pin, Rows3, Sparkles } from 'lucide-react';
 import { MiniLayout, MiniSurface, PeriodHorizon, Space, ThreeItems } from '../types/threeThings';
+import { TextSwap } from './Transitions';
 
 interface MiniViewProps {
   space: Space;
@@ -127,7 +128,7 @@ export function MiniView({
             className="font-medium hover:underline underline-offset-4 whitespace-nowrap transition-opacity opacity-85 hover:opacity-100"
             style={{ color: textColor }}
           >
-            {HORIZON_LABEL[horizon]}
+            <TextSwap text={HORIZON_LABEL[horizon]} />
           </button>
 
           <span aria-hidden="true" style={{ color: mutedColor, opacity: 0.55 }}>
@@ -245,12 +246,13 @@ export function MiniView({
                       : `Mark "${item.text.trim()}" complete`
                     : `Priority ${idx + 1} empty`
                 }
-                className={`flex items-center justify-center w-5 h-5 rounded-[5px] shrink-0 active:scale-[0.93] transition-transform disabled:cursor-default ${
+                className={`t-check flex items-center justify-center w-5 h-5 rounded-[5px] shrink-0 active:scale-[0.93] transition-transform disabled:cursor-default ${
                   layout === 'card' ? 'mt-[1px]' : ''
                 }`}
+                style={{ '--check-len': '15' } as React.CSSProperties}
               >
                 <span
-                  className="flex items-center justify-center w-[16px] h-[16px] rounded-[4px] border transition-colors"
+                  className="t-check-box flex items-center justify-center w-[16px] h-[16px] rounded-[4px] border"
                   style={{
                     borderColor: !hasText
                       ? effectiveLight
@@ -265,17 +267,16 @@ export function MiniView({
                     color: '#171c22',
                   }}
                 >
-                  {item.done && (
-                    <svg viewBox="0 0 16 16" fill="none" className="w-2.5 h-2.5" aria-hidden="true">
-                      <path
-                        d="M3.2 8.4L6.4 11.6L12.8 4.6"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  )}
+                  <svg viewBox="0 0 16 16" fill="none" className="w-2.5 h-2.5" aria-hidden="true">
+                    <path
+                      d="M3.2 8.4L6.4 11.6L12.8 4.6"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{ opacity: item.done ? 1 : 0 }}
+                    />
+                  </svg>
                 </span>
               </button>
 

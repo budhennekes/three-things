@@ -10,6 +10,7 @@ import {
   isListEmpty,
   stepPeriodKey,
 } from '../utils/threeThings';
+import { SubtleNumber, useSlidingPill } from './Transitions';
 
 interface HistoryDrawerProps {
   open: boolean;
@@ -53,23 +54,45 @@ export function HistoryDrawer({
   const [rhythmSpan, setRhythmSpan] = useState<14 | 30>(14);
   const [query, setQuery] = useState('');
   const [carriedNotice, setCarriedNotice] = useState<string | null>(null);
+  const [rendered, setRendered] = useState(open);
+  const [panelOpen, setPanelOpen] = useState(open);
+
+  const { containerRef: spaceTabRef, pillRef: spacePillRef } = useSlidingPill(spaceFilter, rendered);
+  const { containerRef: horizonTabRef, pillRef: horizonPillRef } = useSlidingPill(horizonFilter, rendered);
+  const { containerRef: spanTabRef, pillRef: spanPillRef } = useSlidingPill(rhythmSpan, rendered);
 
   useEffect(() => {
-    if (!open) {
-      setQuery('');
-      setCarriedNotice(null);
-      return;
+    if (open) {
+      setRendered(true);
+      setSpaceFilter(activeSpace);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setPanelOpen(true));
+      });
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onClose();
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+        window.removeEventListener('keydown', onKeyDown);
+      };
     }
-    setSpaceFilter(activeSpace);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, activeSpace, onClose]);
+
+    setPanelOpen(false);
+    setQuery('');
+    setCarriedNotice(null);
+    if (!rendered) return;
+    const closeMs =
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--panel-close-dur')) ||
+      350;
+    const timer = window.setTimeout(() => setRendered(false), closeMs + 20);
+    return () => window.clearTimeout(timer);
+  }, [open, activeSpace, onClose, rendered]);
 
   const todayKey = getPeriodKey('today', now);
 
@@ -160,19 +183,21 @@ export function HistoryDrawer({
     );
   }, [entries, query]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#080d13]/52"
+      data-open={panelOpen ? 'true' : 'false'}
+      className="t-panel-backdrop fixed inset-0 z-50 flex justify-end bg-[#080d13]/52"
       role="dialog"
       aria-modal="true"
       aria-labelledby="history-title"
       onClick={onClose}
     >
       <div
+        data-open={panelOpen ? 'true' : 'false'}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-[432px] flex-col bg-[#20262d] text-[#f2f3ef] border-l border-[#f2f3ef]/15 shadow-[-20px_0_60px_rgba(0,0,0,0.48)]"
+        className="t-panel-slide t-panel-slide--right flex h-full w-full max-w-[432px] flex-col bg-[#20262d] text-[#f2f3ef] border-l border-[#f2f3ef]/15 shadow-[-20px_0_60px_rgba(0,0,0,0.48)]"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3.5 border-b border-[#f2f3ef]/12">
@@ -182,14 +207,16 @@ export function HistoryDrawer({
             </h2>
             {momentum.prioritiesFinished > 0 ? (
               <p className="text-[12px] text-[#c4c9cf] mt-0.5 flex items-center gap-1.5">
-                <span className="font-mono-num text-[#9ad776] font-medium">
-                  {momentum.fullDays}
-                </span>
+                <SubtleNumber
+                  value={momentum.fullDays}
+                  className="font-mono-num text-[#9ad776] font-medium"
+                />
                 <span>{momentum.fullDays === 1 ? 'full day' : 'full days'}</span>
                 <span className="opacity-45" aria-hidden="true">·</span>
-                <span className="font-mono-num text-[#efb25f] font-medium">
-                  {momentum.prioritiesFinished}
-                </span>
+                <SubtleNumber
+                  value={momentum.prioritiesFinished}
+                  className="font-mono-num text-[#efb25f] font-medium"
+                />
                 <span>
                   {momentum.prioritiesFinished === 1 ? 'priority finished' : 'priorities finished'}
                 </span>
@@ -210,9 +237,17 @@ export function HistoryDrawer({
           </button>
         </div>
 
-        {/* Space + Horizon controls */}
+        {/* Space + Horizon controls with transitions.dev sliding pills */}
         <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-2">
-          <div className="inline-grid grid-cols-2 gap-1 p-1 rounded-[9px] bg-[#161b21]">
+          <div
+            ref={spaceTabRef}
+            className="t-tabs inline-grid grid-cols-2 gap-1 p-1 rounded-[9px] bg-[#161b21]"
+          >
+            <span
+              ref={spacePillRef}
+              aria-hidden="true"
+              className="t-tabs-pill top-1 bottom-1 rounded-[6px] bg-[#f4f4f1]"
+            />
             {(['personal', 'work'] as Space[]).map((s) => (
               <button
                 key={s}
@@ -222,10 +257,8 @@ export function HistoryDrawer({
                   setSpaceFilter(s);
                   setCarriedNotice(null);
                 }}
-                className={`px-3 py-1 rounded-[6px] text-[12px] font-medium transition-colors ${
-                  spaceFilter === s
-                    ? 'bg-[#f4f4f1] text-[#24282e]'
-                    : 'text-[#c4c9cf] hover:text-white'
+                className={`t-tab px-3 py-1 rounded-[6px] text-[12px] font-medium ${
+                  spaceFilter === s ? 'text-[#24282e]' : 'text-[#c4c9cf] hover:text-white'
                 }`}
               >
                 {s === 'personal' ? 'Personal' : 'Work'}
@@ -233,7 +266,15 @@ export function HistoryDrawer({
             ))}
           </div>
 
-          <div className="inline-grid grid-cols-3 gap-0.5 p-1 rounded-[9px] bg-[#161b21]">
+          <div
+            ref={horizonTabRef}
+            className="t-tabs inline-grid grid-cols-3 gap-0.5 p-1 rounded-[9px] bg-[#161b21]"
+          >
+            <span
+              ref={horizonPillRef}
+              aria-hidden="true"
+              className="t-tabs-pill top-1 bottom-1 rounded-[6px] bg-white/16"
+            />
             {(
               [
                 { id: 'today', label: 'Days' },
@@ -246,10 +287,8 @@ export function HistoryDrawer({
                 type="button"
                 aria-pressed={horizonFilter === h.id}
                 onClick={() => setHorizonFilter(h.id)}
-                className={`px-2.5 py-1 rounded-[6px] text-[11.5px] font-medium transition-colors ${
-                  horizonFilter === h.id
-                    ? 'bg-white/16 text-white'
-                    : 'text-[#c4c9cf]/80 hover:text-white'
+                className={`t-tab px-2.5 py-1 rounded-[6px] text-[11.5px] font-medium ${
+                  horizonFilter === h.id ? 'text-white' : 'text-[#c4c9cf]/80 hover:text-white'
                 }`}
               >
                 {h.label}
@@ -262,16 +301,24 @@ export function HistoryDrawer({
         <div className="mx-5 rounded-[12px] bg-[#161b21]/85 border border-[#f2f3ef]/10 px-3.5 py-3">
           <div className="flex items-center justify-between text-[11px] text-[#c4c9cf]/80 mb-2.5">
             <span>Last {rhythmSpan} days</span>
-            <div className="inline-flex items-center gap-0.5 rounded-[6px] bg-white/[0.06] p-0.5">
+            <div
+              ref={spanTabRef}
+              className="t-tabs inline-flex items-center gap-0.5 rounded-[6px] bg-white/[0.06] p-0.5"
+            >
+              <span
+                ref={spanPillRef}
+                aria-hidden="true"
+                className="t-tabs-pill top-0.5 bottom-0.5 rounded-[4px] bg-[#f4f4f1]"
+              />
               {([14, 30] as const).map((span) => (
                 <button
                   key={span}
                   type="button"
                   aria-pressed={rhythmSpan === span}
                   onClick={() => setRhythmSpan(span)}
-                  className={`px-2 py-0.5 rounded-[4px] font-mono-num text-[10.5px] transition-colors ${
+                  className={`t-tab px-2 py-0.5 rounded-[4px] font-mono-num text-[10.5px] ${
                     rhythmSpan === span
-                      ? 'bg-[#f4f4f1] text-[#20262d] font-semibold'
+                      ? 'text-[#20262d] font-semibold'
                       : 'text-[#c4c9cf]/80 hover:text-white'
                   }`}
                 >

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ArrowDown, ArrowUp, Crosshair } from 'lucide-react';
 import { PriorityItem } from '../types/threeThings';
 
@@ -32,7 +32,6 @@ export function PriorityRow({
   condensed = false,
 }: PriorityRowProps) {
   const localRef = useRef<HTMLTextAreaElement | null>(null);
-  const [justChecked, setJustChecked] = useState(false);
   const hasText = item.text.trim().length > 0;
   const displayIndex = `0${index + 1}`;
 
@@ -69,10 +68,6 @@ export function PriorityRow({
 
   const triggerToggle = () => {
     if (!hasText) return;
-    if (!item.done) {
-      setJustChecked(true);
-      window.setTimeout(() => setJustChecked(false), 320);
-    }
     onToggleDone();
   };
 
@@ -113,17 +108,18 @@ export function PriorityRow({
 
   return (
     <li
-      className={`group relative flex items-start gap-4 ${
+      className={`t-reorder-item group relative flex items-start gap-4 ${
         condensed ? 'py-[9px] sm:py-[10px]' : 'py-[18px] sm:py-[21px]'
-      } ${justChecked ? 'just-checked' : ''}`}
+      }`}
       style={{
         borderBottom: isLast ? 'none' : '1px solid var(--tt-line)',
       }}
     >
-      {/* Unboxed monospace index label */}
+      {/* Unboxed monospace index label — also serves as quiet drag-to-reorder handle */}
       <span
-        aria-hidden="true"
-        className="font-mono-num w-6 pt-[6px] text-[12px] leading-[1.5] select-none shrink-0 transition-opacity"
+        data-drag-handle="true"
+        title="Drag to reorder (or ⌥↑ / ⌥↓)"
+        className="font-mono-num w-6 pt-[6px] text-[12px] leading-[1.5] select-none shrink-0 cursor-grab active:cursor-grabbing touch-none transition-opacity"
         style={{
           color: 'var(--tt-muted)',
           opacity: item.done ? 0.5 : 0.82,
@@ -199,7 +195,7 @@ export function PriorityRow({
           </div>
         )}
 
-        {/* 40x40 target wrapping crisp 20x20 square checkbox */}
+        {/* 40x40 target wrapping crisp 20x20 transitions.dev stroke-draw checkbox */}
         <button
           type="button"
           role="checkbox"
@@ -213,10 +209,11 @@ export function PriorityRow({
               : `Priority ${index + 1} empty`
           }
           onClick={triggerToggle}
-          className="flex items-center justify-center w-[40px] h-[40px] -my-[2px] -mr-[10px] rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.95] transition-transform duration-100 disabled:cursor-default"
+          className="t-check flex items-center justify-center w-[40px] h-[40px] -my-[2px] -mr-[10px] rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.95] transition-transform duration-100 disabled:cursor-default"
+          style={{ '--check-len': '15' } as React.CSSProperties}
         >
           <span
-            className={`flex items-center justify-center w-[20px] h-[20px] rounded-[5px] border transition-colors duration-120 ${
+            className={`t-check-box flex items-center justify-center w-[20px] h-[20px] rounded-[5px] border ${
               !hasText
                 ? isLight
                   ? 'border-[#29241d]/22 opacity-45'
@@ -230,18 +227,16 @@ export function PriorityRow({
                     : 'border-[#f7f3e9]/60 hover:border-[#f7f3e9] hover:bg-white/10'
             }`}
           >
-            {item.done && (
-              <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5" aria-hidden="true">
-                <path
-                  className="check-draw-path"
-                  d="M3.2 8.4L6.4 11.6L12.8 4.6"
-                  stroke="currentColor"
-                  strokeWidth="2.1"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
+            <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5" aria-hidden="true">
+              <path
+                d="M3.2 8.4L6.4 11.6L12.8 4.6"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ opacity: item.done ? 1 : 0 }}
+              />
+            </svg>
           </span>
         </button>
       </div>

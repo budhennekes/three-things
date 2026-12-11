@@ -5,6 +5,7 @@ import {
   CompletionStamp,
   getStampIndexForPeriod,
 } from '../constants/completionArt';
+import { TextSwap } from './Transitions';
 
 interface CompletionRitualProps {
   periodSeed: string;
@@ -192,10 +193,27 @@ export function CompletionRitual({
 
   const defaultIndex = getStampIndexForPeriod(periodSeed);
   const [stampOffset, setStampOffset] = useState(0);
+  const [staggerShown, setStaggerShown] = useState(!animateReveal);
 
   useEffect(() => {
     setStampOffset(0);
   }, [periodSeed]);
+
+  useEffect(() => {
+    if (!animateReveal) {
+      setStaggerShown(true);
+      return;
+    }
+    setStaggerShown(false);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setStaggerShown(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [animateReveal, periodSeed]);
 
   const activeStampIndex = (defaultIndex + stampOffset) % COMPLETION_STAMPS.length;
   const stamp: CompletionStamp = COMPLETION_STAMPS[activeStampIndex];
@@ -259,16 +277,21 @@ export function CompletionRitual({
           )}
         </button>
 
-        <p
-          role="status"
-          className="mt-1.5 font-horizon text-[20px] leading-[1.25]"
-          style={{ color: 'var(--tt-text)' }}
-        >
-          {stamp.headline}
-        </p>
-        <p className="mt-0.5 text-[11.5px]" style={{ color: 'var(--tt-muted)' }}>
-          3 of 3 complete · {stamp.title}
-        </p>
+        <div className={`t-stagger mt-1.5 ${staggerShown ? 'is-shown' : ''}`}>
+          <p
+            role="status"
+            className="t-stagger-line t-stagger-line--1 font-horizon text-[20px] leading-[1.25]"
+            style={{ color: 'var(--tt-text)' }}
+          >
+            <TextSwap text={stamp.headline} />
+          </p>
+          <p
+            className="t-stagger-line t-stagger-line--2 mt-0.5 text-[11.5px]"
+            style={{ color: 'var(--tt-muted)' }}
+          >
+            3 of 3 complete · <TextSwap text={stamp.title} />
+          </p>
+        </div>
       </div>
 
       {/* Optional extras — strictly subordinate to the original three */}

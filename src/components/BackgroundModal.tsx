@@ -6,6 +6,7 @@ import {
   BackdropId,
   ScrimStrength,
 } from '../types/threeThings';
+import { ModalShell, useSlidingPill } from './Transitions';
 
 interface BackgroundModalProps {
   open: boolean;
@@ -39,32 +40,19 @@ export function BackgroundModal({
   useEffect(() => {
     if (!open) return;
     setCategory(getBackdropById(appearance.backdrop).category);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, appearance.backdrop]);
 
-  if (!open) return null;
-
+  const { containerRef: catRef, pillRef: catPillRef } = useSlidingPill(category, open);
   const visibleScenes = BACKDROPS.filter((b) => b.category === category);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#080d13]/52 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="bg-chooser-title"
-      onClick={onClose}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabelledBy="bg-chooser-title"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-[#080d13]/52 p-4"
+      panelClassName="w-full max-w-[432px] max-h-[92vh] overflow-y-auto rounded-[16px] bg-[#20262d] p-4 text-[#f2f3ef] border border-[#f2f3ef]/15 shadow-[0_18px_52px_rgba(0,0,0,0.48)]"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[432px] max-h-[92vh] overflow-y-auto rounded-[16px] bg-[#20262d] p-4 text-[#f2f3ef] border border-[#f2f3ef]/15 shadow-[0_18px_52px_rgba(0,0,0,0.48)]"
-      >
         <div className="flex items-center justify-between gap-3">
           <h2 id="bg-chooser-title" className="text-[20px] font-[550] tracking-[-0.025em]">
             Background
@@ -78,12 +66,18 @@ export function BackgroundModal({
           </button>
         </div>
 
-        {/* Category switcher */}
+        {/* Category switcher with transitions.dev sliding pill */}
         <div
+          ref={catRef}
           role="tablist"
           aria-label="Background collection"
-          className="mt-3.5 grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[#161b21]"
+          className="t-tabs mt-3.5 grid w-full grid-cols-3 gap-1 p-1 rounded-[10px] bg-[#161b21]"
         >
+          <span
+            ref={catPillRef}
+            aria-hidden="true"
+            className="t-tabs-pill top-1 h-8 rounded-[7px] bg-[#f4f4f1]"
+          />
           {CATEGORIES.map((cat) => {
             const active = category === cat.id;
             return (
@@ -93,10 +87,8 @@ export function BackgroundModal({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setCategory(cat.id)}
-                className={`h-8 rounded-[7px] text-[12.5px] font-medium transition-colors ${
-                  active
-                    ? 'bg-[#f4f4f1] text-[#24282e]'
-                    : 'text-[#c4c9cf] hover:text-white'
+                className={`t-tab h-8 rounded-[7px] text-[12.5px] font-medium ${
+                  active ? 'text-[#24282e]' : 'text-[#c4c9cf] hover:text-white'
                 }`}
               >
                 {cat.label}
@@ -189,7 +181,6 @@ export function BackgroundModal({
             ))}
           </div>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

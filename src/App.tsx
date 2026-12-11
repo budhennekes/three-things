@@ -59,6 +59,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { ShareModal } from './components/ShareModal';
 import { HistoryDrawer } from './components/HistoryDrawer';
 import { MenuBarPopover } from './components/MenuBarPopover';
+import { TextSwap } from './components/Transitions';
 
 const HORIZONS: { id: Horizon; label: string }[] = [
   { id: 'today', label: 'today.' },
@@ -123,6 +124,8 @@ export default function App() {
   const isMiniWindowMode = searchParams?.get('mini') === '1';
 
   const rowInputRefs = useRef<(HTMLTextAreaElement | null)[]>([null, null, null]);
+  const reorderListRef = useRef<HTMLOListElement | null>(null);
+  const reorderCallbackRef = useRef<(from: 0 | 1 | 2, to: 0 | 1 | 2) => void>(() => {});
   const prevNowRef = useRef<Date>(now);
   const saveTimerRef = useRef<number | null>(null);
   const skipNextPersistRef = useRef(false);
@@ -539,6 +542,135 @@ export default function App() {
     requestAnimationFrame(() => rowInputRefs.current[to]?.focus());
   };
 
+  reorderCallbackRef.current = (from, to) => {
+    setStore((prev) =>
+      reorderPriorities(prev, prev.activeSpace, activePeriodHorizon, activePeriodKey, from, to)
+    );
+  };
+
+  // transitions.dev 37 · Pointer-driven drag-to-reorder on the 01/02/03 handles
+  useEffect(() => {
+    const list = reorderListRef.current;
+    if (!list) return;
+
+    let drag: {
+      item: HTMLElement;
+      rows: HTMLElement[];
+      from: number;
+      to: number;
+      startY: number;
+      step: number;
+    } | null = null;
+    let pending: { run: () => void; timer: number } | null = null;
+
+    const getStep = () => {
+      const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+      const first = list.children[0] as HTMLElement | undefined;
+      return (first ? first.getBoundingClientRect().height : 72) + gap;
+    };
+    const readDropMs = () => {
+      const v = parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--reorder-drop')
+      );
+      return Number.isFinite(v) ? v : 260;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-drag-handle="true"]') || e.button !== 0) return;
+      const item = target.closest('.t-reorder-item') as HTMLElement | null;
+      if (!item) return;
+
+      if (pending) {
+        window.clearTimeout(pending.timer);
+        pending.run();
+      }
+      const rows = Array.from(list.children) as HTMLElement[];
+      const from = rows.indexOf(item);
+      if (from < 0) return;
+
+      e.preventDefault();
+      drag = {
+        item,
+        rows,
+        from,
+        to: from,
+        startY: e.clientY,
+        step: getStep(),
+      };
+      try {
+        item.setPointerCapture(e.pointerId);
+      } catch {
+        // Non-fatal
+      }
+      item.classList.add('is-dragging');
+      item.style.setProperty('--dy', '0px');
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!drag) return;
+      const dy = e.clientY - drag.startY;
+      drag.item.style.setProperty('--dy', `${dy}px`);
+
+      const to = Math.max(
+        0,
+        Math.min(drag.rows.length - 1, drag.from + Math.round(dy / drag.step))
+      );
+      if (to === drag.to) return;
+      drag.to = to;
+
+      drag.rows.forEach((row, i) => {
+        if (row === drag!.item) return;
+        let shift = 0;
+        if (drag!.from < to && i > drag!.from && i <= to) shift = -drag!.step;
+        if (drag!.from > to && i >= to && i < drag!.from) shift = drag!.step;
+        row.style.transform = `translateY(${shift}px)`;
+      });
+    };
+
+    const endDrag = () => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      d.item.classList.remove('is-dragging');
+      d.item.style.setProperty('--rest', `${(d.to - d.from) * d.step}px`);
+      d.item.classList.add('is-settling');
+
+      const run = () => {
+        if (!pending) return;
+        pending = null;
+        d.rows.forEach((row) => {
+          row.style.transition = 'none';
+          row.style.transform = '';
+          row.style.removeProperty('--dy');
+          row.style.removeProperty('--rest');
+        });
+        d.item.classList.remove('is-settling');
+        if (d.from !== d.to) {
+          reorderCallbackRef.current(d.from as 0 | 1 | 2, d.to as 0 | 1 | 2);
+        }
+        void list.offsetHeight;
+        d.rows.forEach((row) => {
+          row.style.transition = '';
+        });
+      };
+      pending = { run, timer: window.setTimeout(run, readDropMs()) };
+    };
+
+    list.addEventListener('pointerdown', onPointerDown);
+    list.addEventListener('pointermove', onPointerMove);
+    list.addEventListener('pointerup', endDrag);
+    list.addEventListener('pointercancel', endDrag);
+
+    return () => {
+      if (pending) window.clearTimeout(pending.timer);
+      list.removeEventListener('pointerdown', onPointerDown);
+      list.removeEventListener('pointermove', onPointerMove);
+      list.removeEventListener('pointerup', endDrag);
+      list.removeEventListener('pointercancel', endDrag);
+    };
+  }, [horizon, viewMode]);
+
   const handleCycleMiniHorizon = () => {
     const order: PeriodHorizon[] = ['today', 'week', 'month'];
     const idx = order.indexOf(activePeriodHorizon);
@@ -758,7 +890,7 @@ export default function App() {
                           style={{ color: 'var(--tt-muted)' }}
                           aria-live="polite"
                         >
-                          {periodMeta.primary} · {periodMeta.secondary}
+                          <TextSwap text={`${periodMeta.primary} · ${periodMeta.secondary}`} />
                         </p>
 
                         <button
@@ -878,10 +1010,11 @@ export default function App() {
                       />
                     </div>
 
-                    {/* Three direct-on-scene priorities */}
+                    {/* Three direct-on-scene priorities with transitions.dev drag-to-reorder */}
                     <ol
+                      ref={reorderListRef}
                       aria-label={`${periodMeta.primary}'s three priorities`}
-                      className="mt-4 list-none p-0 m-0"
+                      className="t-reorder mt-4"
                     >
                       {currentItems.map((item, idx) => (
                         <PriorityRow

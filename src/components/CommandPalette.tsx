@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { BACKDROPS } from '../constants/backdrops';
 import { BackdropId, Horizon, Space, ViewMode } from '../types/threeThings';
+import { ModalShell } from './Transitions';
 
 interface CommandAction {
   id: string;
@@ -116,8 +117,6 @@ export function CommandPalette({
     setSelectedIndex(0);
   }, [query]);
 
-  if (!open) return null;
-
   const execute = (action: CommandAction | undefined) => {
     if (!action) return;
     action.run();
@@ -125,17 +124,13 @@ export function CommandPalette({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[#080d13]/52 p-4 pt-[13vh]"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Command menu"
-      onClick={onClose}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabel="Command menu"
+      backdropClassName="fixed inset-0 z-50 flex items-start justify-center bg-[#080d13]/52 p-4 pt-[13vh]"
+      panelClassName="w-full max-w-[468px] overflow-hidden rounded-[16px] bg-[#20262d] text-[#f2f3ef] border border-[#f2f3ef]/16 shadow-[0_24px_70px_rgba(0,0,0,0.56)]"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[468px] overflow-hidden rounded-[16px] bg-[#20262d] text-[#f2f3ef] border border-[#f2f3ef]/16 shadow-[0_24px_70px_rgba(0,0,0,0.56)]"
-      >
         <div className="flex items-center gap-3 border-b border-[#f2f3ef]/12 px-4 py-3.5">
           <Search className="w-4 h-4 text-[#c4c9cf] shrink-0" aria-hidden="true" />
           <input
@@ -212,7 +207,6 @@ export function CommandPalette({
             })
           )}
         </ul>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

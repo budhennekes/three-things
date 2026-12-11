@@ -12,9 +12,9 @@ Everything saves locally on your Mac in plain JSON. Free, offline, and no accoun
 
 ## Get it for Mac
 
-**[Download Three Things 1.0.0 Preview 3 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.3/ThreeThings-1.0.0-preview.3-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
+**[Download Three Things 1.0.0 Preview 4 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.4/ThreeThings-1.0.0-preview.4-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
 
-1. Unzip **`ThreeThings-1.0.0-preview.3-mac-arm64.zip`** and drag **`Three Things.app`** into **Applications**.
+1. Unzip **`ThreeThings-1.0.0-preview.4-mac-arm64.zip`** and drag **`Three Things.app`** into **Applications**.
 2. **First launch:** This preview build is not yet notarized by Apple, so macOS will ask once before opening it. Right-click **`Three Things.app`**, click **Open**, and click **Open** again. *(On macOS Sequoia, open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.)*
 
 ## Why I built it
