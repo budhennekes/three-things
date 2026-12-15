@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   Activity,
   Check,
@@ -7,7 +7,6 @@ import {
   Layers,
   Maximize2,
   Pin,
-  Rows3,
   Sparkles,
 } from 'lucide-react';
 import { MiniLayout, MiniSurface, PeriodHorizon, Space, ThreeItems } from '../types/threeThings';
@@ -43,24 +42,12 @@ const HORIZON_LABEL: Record<PeriodHorizon, string> = {
 
 const BAR_COLORS = ['#efb25f', '#9ad776', '#8ac5e8'];
 
-const NEXT_LAYOUT: Record<MiniLayout, MiniLayout> = {
-  live: 'bar',
-  bar: 'card',
-  card: 'live',
-};
-
-const NEXT_LAYOUT_TITLE: Record<MiniLayout, string> = {
-  live: 'Switch to 3-column Bar',
-  bar: 'Switch to Corner Card',
-  card: 'Switch to Live Activity',
-};
-
 /**
- * Floating Mini HUD:
- * - Default mode: Live Activity pill (`live`, 440×68) — compact Dynamic Island-style capsule
- *   spotlighted on your single NOW priority with 1-click completion & 3-segment live progress.
- * - Optional layouts: 3-column Ribbon Bar (`bar`) and 2-line Corner Card (`card`).
- * - Supports translucent Frosted Glass (`glass`) or your active backdrop (`scene`).
+ * Purely horizontal Floating Mini HUD:
+ * 1. Live Activity Pill (`live`, default, 520×62) — sleek horizontal Dynamic Island-style
+ *    capsule spotlighted on your single NOW priority with a quiet "Next:" whisper and live 3-bar progress.
+ * 2. 3-Column Ribbon Bar (`bar`, 780×86) — horizontal glass/scene strip showing all three side-by-side
+ *    with the active NOW column elevated.
  */
 export function MiniView({
   space,
@@ -81,7 +68,6 @@ export function MiniView({
   isLight,
   isStandaloneWindow,
 }: MiniViewProps) {
-  const cardRefs = useRef<(HTMLTextAreaElement | null)[]>([null, null, null]);
   const isGlass = surface === 'glass';
   const effectiveLight = !isGlass && isLight;
 
@@ -92,33 +78,13 @@ export function MiniView({
   const activeNowItem = activeNowIndex !== null ? items[activeNowIndex] : null;
   const activeAccent = activeNowIndex !== null ? BAR_COLORS[activeNowIndex] : '#9ad776';
 
-  // Keep Corner Card textareas neatly sized (1–2 lines)
-  useEffect(() => {
-    if (layout !== 'card') return;
-    const raf = requestAnimationFrame(() => {
-      for (const el of cardRefs.current) {
-        if (!el) continue;
-        el.style.height = '0px';
-        el.style.height = `${Math.min(Math.max(el.scrollHeight, 21), 42)}px`;
-      }
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [layout, items]);
-
   const textColor = isGlass ? '#f7f4ec' : 'var(--tt-text)';
-  const mutedColor = isGlass ? 'rgba(222, 229, 238, 0.7)' : 'var(--tt-muted)';
+  const mutedColor = isGlass ? 'rgba(222, 229, 238, 0.72)' : 'var(--tt-muted)';
   const lineColor = isGlass ? 'rgba(255, 255, 255, 0.13)' : 'var(--tt-line)';
-  const nextLayout = NEXT_LAYOUT[layout];
   const showPin = canPinWindow();
 
-  const renderLayoutIcon = (next: MiniLayout) => {
-    if (next === 'bar') return <Columns3 className="w-3.5 h-3.5" aria-hidden="true" />;
-    if (next === 'card') return <Rows3 className="w-3.5 h-3.5" aria-hidden="true" />;
-    return <Activity className="w-3.5 h-3.5" aria-hidden="true" />;
-  };
-
   /* ────────────────────────────────────────────────────────────────────────────
-   * DEFAULT: LIVE ACTIVITY PILL (Dynamic Island / macOS Live Activity capsule)
+   * DEFAULT: HORIZONTAL LIVE ACTIVITY PILL (520×62)
    * ────────────────────────────────────────────────────────────────────────── */
   if (layout === 'live') {
     const headlineText = allDone
@@ -135,15 +101,15 @@ export function MiniView({
     return (
       <section
         aria-label="Live Activity Mini HUD"
-        className={`group/hud app-drag relative flex flex-1 items-center gap-3 h-full w-full overflow-hidden select-none px-3.5 py-2 transition-colors ${
-          isGlass ? 'bg-[#10141b]/82 backdrop-blur-2xl text-[#f7f4ec]' : ''
+        className={`group/hud app-drag relative flex flex-1 items-center gap-3.5 h-full w-full overflow-hidden select-none px-3.5 py-2 transition-colors ${
+          isGlass ? 'bg-[#0f131a]/84 backdrop-blur-2xl text-[#f7f4ec]' : ''
         } ${
           isStandaloneWindow
-            ? 'rounded-[34px] border border-white/[0.18] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
-            : 'rounded-[34px]'
+            ? 'rounded-full border border-white/[0.18] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+            : 'rounded-full'
         }`}
       >
-        {/* Left: Circular Live Activity check / completion orb */}
+        {/* Left: Tactile circular check orb (shows 01/02/03 at rest, previews ✓ on hover) */}
         <button
           type="button"
           role="checkbox"
@@ -170,7 +136,7 @@ export function MiniView({
                 ? 'All three priorities completed'
                 : 'No active priority'
           }
-          className="app-no-drag t-check relative flex items-center justify-center w-9 h-9 rounded-full shrink-0 transition-transform active:scale-[0.92] disabled:cursor-default"
+          className="group/orb app-no-drag t-check relative flex items-center justify-center w-8 h-8 rounded-full shrink-0 transition-all active:scale-[0.92] disabled:cursor-default"
           style={{
             backgroundColor: allDone
               ? '#9ad776'
@@ -188,21 +154,29 @@ export function MiniView({
           {allDone ? (
             <Check className="w-4 h-4 stroke-[2.8]" aria-hidden="true" />
           ) : activeNowItem ? (
-            <span className="font-mono-num text-[11px] font-semibold">
-              0{(activeNowIndex ?? 0) + 1}
-            </span>
+            <>
+              <span className="font-mono-num text-[10.5px] font-semibold transition-opacity group-hover/orb:opacity-0">
+                0{(activeNowIndex ?? 0) + 1}
+              </span>
+              <Check
+                className="w-3.5 h-3.5 stroke-[2.8] absolute opacity-0 transition-opacity group-hover/orb:opacity-100"
+                aria-hidden="true"
+              />
+            </>
           ) : (
             <span className="w-2 h-2 rounded-full opacity-50" style={{ backgroundColor: textColor }} />
           )}
         </button>
 
-        {/* Center: Live NOW task + subtle context eyebrow */}
+        {/* Center: Sleek horizontal NOW headline + compact metadata & Next whisper */}
         <div className="min-w-0 flex-1 flex flex-col justify-center">
-          <div className="app-no-drag flex items-center gap-1.5 text-[10.5px] leading-none">
+          <div className="app-no-drag flex items-center gap-1.5 text-[10.5px] leading-none min-w-0">
             <span
               aria-hidden="true"
               className="inline-block w-[5px] h-[5px] rounded-full shrink-0"
-              style={{ backgroundColor: allDone ? '#9ad776' : activeNowItem ? activeAccent : mutedColor }}
+              style={{
+                backgroundColor: allDone ? '#9ad776' : activeNowItem ? activeAccent : mutedColor,
+              }}
             />
             <span
               className="font-mono-num font-semibold uppercase tracking-[0.12em] shrink-0"
@@ -210,14 +184,14 @@ export function MiniView({
             >
               {allDone ? 'Done' : activeNowItem ? 'Now' : 'Ready'}
             </span>
-            <span aria-hidden="true" style={{ color: mutedColor, opacity: 0.5 }}>
+            <span aria-hidden="true" style={{ color: mutedColor, opacity: 0.45 }}>
               ·
             </span>
             <button
               type="button"
               onClick={onCycleHorizon}
               title="Switch period: Today → This week → This month"
-              className="hover:underline underline-offset-2 whitespace-nowrap transition-opacity opacity-80 hover:opacity-100"
+              className="hover:underline underline-offset-2 whitespace-nowrap shrink-0 transition-opacity opacity-80 hover:opacity-100"
               style={{ color: mutedColor }}
             >
               {HORIZON_LABEL[horizon]}
@@ -229,33 +203,46 @@ export function MiniView({
               type="button"
               onClick={() => onSpaceChange(space === 'personal' ? 'work' : 'personal')}
               title="Switch between Personal and Work (⌘1 / ⌘2)"
-              className="hover:underline underline-offset-2 whitespace-nowrap transition-opacity opacity-75 hover:opacity-100"
+              className="hover:underline underline-offset-2 whitespace-nowrap shrink-0 transition-opacity opacity-75 hover:opacity-100"
               style={{ color: mutedColor }}
             >
               {space === 'personal' ? 'Personal' : 'Work'}
             </button>
+            {nextQueuedItem && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="shrink-0"
+                  style={{ color: mutedColor, opacity: 0.35 }}
+                >
+                  ·
+                </span>
+                <span
+                  className="truncate opacity-65"
+                  style={{ color: mutedColor }}
+                  title={`Up next: ${nextQueuedItem.text.trim()}`}
+                >
+                  Next: {nextQueuedItem.text.trim()}
+                </span>
+              </>
+            )}
           </div>
 
           <button
             type="button"
             onClick={onExpand}
-            title={
-              nextQueuedItem
-                ? `${headlineText} — Up next: ${nextQueuedItem.text.trim()} (click to open full window)`
-                : `${headlineText} (click to open full window)`
-            }
-            className="app-no-drag mt-1 text-left text-[14.5px] font-[540] leading-[1.25] tracking-[-0.015em] truncate hover:opacity-90 transition-opacity"
+            title={`${headlineText} (click to open full window)`}
+            className="app-no-drag mt-1 text-left text-[14.5px] font-[550] leading-[1.22] tracking-[-0.016em] truncate hover:opacity-90 transition-opacity"
             style={{ color: activeNowItem || allDone ? textColor : mutedColor }}
           >
             <TextSwap text={headlineText} />
           </button>
         </div>
 
-        {/* Right: 3-bar Live Activity progress at rest → sleek controls on hover */}
+        {/* Right: 3-segment live progress pill at rest → sleek horizontal controls on hover */}
         <div className="app-no-drag relative flex items-center shrink-0">
-          {/* Resting 3-segment live progress pill */}
-          <div className="flex items-center gap-2 transition-opacity duration-150 group-hover/hud:opacity-0 group-focus-within/hud:opacity-0">
-            <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
+          <div className="flex items-center gap-2.5 pl-1 transition-opacity duration-150 group-hover/hud:opacity-0 group-focus-within/hud:opacity-0">
+            <span className="inline-flex items-center gap-[4px]" aria-hidden="true">
               {([0, 1, 2] as const).map((i) => {
                 const done = items[i].text.trim().length > 0 && items[i].done;
                 const isActiveNow = activeNowIndex === i;
@@ -264,7 +251,7 @@ export function MiniView({
                     key={i}
                     className="block rounded-full transition-all duration-200"
                     style={{
-                      width: isActiveNow ? '14px' : '8px',
+                      width: isActiveNow ? '18px' : '10px',
                       height: '4px',
                       backgroundColor: done
                         ? BAR_COLORS[i]
@@ -273,7 +260,7 @@ export function MiniView({
                           : effectiveLight
                             ? 'rgba(41, 36, 29, 0.22)'
                             : 'rgba(247, 243, 233, 0.24)',
-                      opacity: done ? 1 : isActiveNow ? 0.85 : 0.7,
+                      opacity: done ? 1 : isActiveNow ? 0.9 : 0.65,
                     }}
                   />
                 );
@@ -291,6 +278,18 @@ export function MiniView({
           <div className="absolute right-0 flex items-center gap-0.5 opacity-0 pointer-events-none group-hover/hud:opacity-100 group-hover/hud:pointer-events-auto group-focus-within/hud:opacity-100 group-focus-within/hud:pointer-events-auto transition-opacity duration-150">
             <button
               type="button"
+              onClick={() => onChangeLayout('bar')}
+              title="Expand to horizontal 3-item bar"
+              aria-label="Expand to horizontal 3-item bar"
+              className="inline-flex items-center gap-1 rounded-full px-2 h-7 text-[11px] font-medium hover:bg-white/14 transition-colors whitespace-nowrap"
+              style={{ color: mutedColor }}
+            >
+              <Columns3 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>All 3</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onChangeSurface(isGlass ? 'scene' : 'glass')}
               title={isGlass ? 'Switch to Scene backdrop' : 'Switch to Translucent Glass'}
               aria-label={isGlass ? 'Switch to Scene backdrop' : 'Switch to Translucent Glass'}
@@ -302,17 +301,6 @@ export function MiniView({
               ) : (
                 <Layers className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeLayout(nextLayout)}
-              title={NEXT_LAYOUT_TITLE[layout]}
-              aria-label={NEXT_LAYOUT_TITLE[layout]}
-              className="inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/14 transition-colors"
-              style={{ color: mutedColor }}
-            >
-              {renderLayoutIcon(nextLayout)}
             </button>
 
             {showPin && (
@@ -331,8 +319,8 @@ export function MiniView({
             <button
               type="button"
               onClick={onExpand}
-              title="Expand to full window (Esc)"
-              aria-label="Expand to full window"
+              title="Open full window (Esc)"
+              aria-label="Open full window"
               className="inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/14 transition-colors"
               style={{ color: textColor }}
             >
@@ -345,17 +333,17 @@ export function MiniView({
   }
 
   /* ────────────────────────────────────────────────────────────────────────────
-   * OPTIONAL LAYOUTS: 3-COLUMN RIBBON BAR (`bar`) OR CORNER CARD (`card`)
+   * OPTIONAL: HORIZONTAL 3-COLUMN RIBBON BAR (780×86)
    * ────────────────────────────────────────────────────────────────────────── */
   return (
     <section
-      aria-label={layout === 'bar' ? 'Mini floating bar' : 'Mini corner card'}
-      className={`group/hud app-drag relative flex flex-1 flex-col justify-between h-full overflow-hidden select-none transition-colors ${
-        layout === 'bar' ? 'px-4 py-2.5' : 'px-4 py-3'
-      } ${isGlass ? 'bg-[#131820]/62 backdrop-blur-2xl text-[#f7f4ec]' : ''} ${
+      aria-label="Mini horizontal bar"
+      className={`group/hud app-drag relative flex flex-1 flex-col justify-between h-full w-full overflow-hidden select-none px-4 py-2.5 transition-colors ${
+        isGlass ? 'bg-[#11161e]/74 backdrop-blur-2xl text-[#f7f4ec]' : ''
+      } ${
         isStandaloneWindow
-          ? 'rounded-[14px] border border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
-          : ''
+          ? 'rounded-[18px] border border-white/[0.17] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+          : 'rounded-[18px]'
       }`}
     >
       {/* Top draggable micro-header */}
@@ -364,12 +352,15 @@ export function MiniView({
           <span className="inline-flex items-center gap-[3px] shrink-0" aria-hidden="true">
             {([0, 1, 2] as const).map((i) => {
               const done = items[i].text.trim().length > 0 && items[i].done;
+              const isNow = activeNowIndex === i;
               return (
                 <span
                   key={i}
-                  className="block w-[10px] h-[3px] rounded-full transition-colors duration-200"
+                  className="block rounded-full transition-all duration-200"
                   style={{
-                    backgroundColor: done
+                    width: isNow ? '14px' : '9px',
+                    height: '3px',
+                    backgroundColor: done || isNow
                       ? BAR_COLORS[i]
                       : effectiveLight
                         ? 'rgba(41, 36, 29, 0.24)'
@@ -390,7 +381,7 @@ export function MiniView({
             <TextSwap text={HORIZON_LABEL[horizon]} />
           </button>
 
-          <span aria-hidden="true" style={{ color: mutedColor, opacity: 0.55 }}>
+          <span aria-hidden="true" style={{ color: mutedColor, opacity: 0.5 }}>
             ·
           </span>
 
@@ -412,7 +403,19 @@ export function MiniView({
         </div>
 
         {/* Hover-brightening HUD controls */}
-        <div className="app-no-drag flex items-center gap-1 shrink-0 opacity-45 group-hover/hud:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+        <div className="app-no-drag flex items-center gap-1 shrink-0 opacity-50 group-hover/hud:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+          <button
+            type="button"
+            onClick={() => onChangeLayout('live')}
+            title="Switch to compact Live Activity pill"
+            aria-label="Switch to compact Live Activity pill"
+            className="inline-flex items-center gap-1 rounded-md px-2 h-6 text-[11px] font-medium hover:bg-white/12 transition-colors"
+            style={{ color: mutedColor }}
+          >
+            <Activity className="w-3 h-3" aria-hidden="true" />
+            <span>Live</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onChangeSurface(isGlass ? 'scene' : 'glass')}
@@ -426,18 +429,7 @@ export function MiniView({
             ) : (
               <Layers className="w-3 h-3" aria-hidden="true" />
             )}
-            {layout === 'bar' && <span>{isGlass ? 'Glass' : 'Scene'}</span>}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onChangeLayout(nextLayout)}
-            title={NEXT_LAYOUT_TITLE[layout]}
-            aria-label={NEXT_LAYOUT_TITLE[layout]}
-            className="inline-flex items-center justify-center w-6 h-6 rounded-md hover:bg-white/12 transition-colors"
-            style={{ color: mutedColor }}
-          >
-            {renderLayoutIcon(nextLayout)}
+            <span>{isGlass ? 'Glass' : 'Scene'}</span>
           </button>
 
           {showPin && (
@@ -456,24 +448,30 @@ export function MiniView({
           <button
             type="button"
             onClick={onExpand}
-            title="Expand to full window (Esc)"
-            aria-label="Expand to full window"
+            title="Open full window (Esc)"
+            aria-label="Open full window"
             className="inline-flex items-center gap-1 rounded-md px-1.5 h-6 text-[11px] font-medium hover:bg-white/12 transition-colors"
             style={{ color: textColor }}
           >
             <Maximize2 className="w-3 h-3" aria-hidden="true" />
-            {layout === 'bar' && <span>Expand</span>}
+            <span>Expand</span>
           </button>
         </div>
       </div>
 
-      {/* Priorities — active NOW item highlighted */}
+      {/* Three horizontal columns — active NOW column gets wider horizontal room */}
       <ol
-        className={`app-no-drag ${
-          layout === 'bar'
-            ? 'mt-1.5 grid grid-cols-3 gap-3 items-center flex-1'
-            : 'mt-2.5 flex flex-1 flex-col justify-center'
-        }`}
+        className="app-no-drag mt-1.5 grid gap-3 items-center flex-1"
+        style={{
+          gridTemplateColumns:
+            activeNowIndex === 0
+              ? '1.4fr 0.8fr 0.8fr'
+              : activeNowIndex === 1
+                ? '0.8fr 1.4fr 0.8fr'
+                : activeNowIndex === 2
+                  ? '0.8fr 0.8fr 1.4fr'
+                  : '1fr 1fr 1fr',
+        }}
       >
         {items.map((item, idx) => {
           const hasText = item.text.trim().length > 0;
@@ -482,13 +480,10 @@ export function MiniView({
           return (
             <li
               key={item.id}
-              className={`group/row flex min-w-0 ${
-                layout === 'bar' ? 'items-center gap-2' : 'items-start gap-2.5 py-2'
-              }`}
+              className="group/row flex items-center gap-2 min-w-0"
               style={{
-                borderLeft: layout === 'bar' && idx > 0 ? `1px solid ${lineColor}` : 'none',
-                paddingLeft: layout === 'bar' && idx > 0 ? '12px' : '0px',
-                borderBottom: layout === 'card' && idx < 2 ? `1px solid ${lineColor}` : 'none',
+                borderLeft: idx > 0 ? `1px solid ${lineColor}` : 'none',
+                paddingLeft: idx > 0 ? '12px' : '0px',
               }}
             >
               <button
@@ -504,9 +499,7 @@ export function MiniView({
                       : `Mark "${item.text.trim()}" complete`
                     : `Priority ${idx + 1} empty`
                 }
-                className={`t-check flex items-center justify-center w-5 h-5 rounded-[5px] shrink-0 active:scale-[0.93] transition-transform disabled:cursor-default ${
-                  layout === 'card' ? 'mt-[1px]' : ''
-                }`}
+                className="t-check flex items-center justify-center w-5 h-5 rounded-[5px] shrink-0 active:scale-[0.93] transition-transform disabled:cursor-default"
                 style={{ '--check-len': '15' } as React.CSSProperties}
               >
                 <span
@@ -538,63 +531,37 @@ export function MiniView({
                 </span>
               </button>
 
-              {layout === 'bar' ? (
-                <input
-                  type="text"
-                  value={item.text}
-                  onChange={(e) => onChangeText(idx as 0 | 1 | 2, e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && hasText) {
-                      e.preventDefault();
-                      onToggleDone(idx as 0 | 1 | 2);
-                    }
-                  }}
-                  aria-label={isNow ? `Now — Priority ${idx + 1}` : `Priority ${idx + 1}`}
-                  placeholder={`Priority ${idx + 1}`}
-                  title={hasText ? item.text : `Priority ${idx + 1}`}
-                  className={`min-w-0 flex-1 bg-transparent outline-none text-[13.5px] leading-[1.35] rounded px-1 -mx-1 focus:bg-white/10 transition-colors truncate ${
-                    isNow ? 'font-[560]' : 'font-[430] opacity-75'
-                  } ${item.done ? 'line-through decoration-1 opacity-65' : ''}`}
-                  style={{
-                    color: !hasText ? mutedColor : item.done ? mutedColor : textColor,
-                    textDecorationColor: mutedColor,
-                  }}
-                />
-              ) : (
-                <textarea
-                  ref={(el) => {
-                    cardRefs.current[idx] = el;
-                  }}
-                  rows={1}
-                  value={item.text}
-                  onChange={(e) => {
-                    onChangeText(idx as 0 | 1 | 2, e.target.value);
-                    const el = e.currentTarget;
-                    requestAnimationFrame(() => {
-                      el.style.height = '0px';
-                      el.style.height = `${Math.min(Math.max(el.scrollHeight, 21), 42)}px`;
-                    });
-                  }}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && hasText) {
-                      e.preventDefault();
-                      onToggleDone(idx as 0 | 1 | 2);
-                    } else if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  aria-label={isNow ? `Now — Priority ${idx + 1}` : `Priority ${idx + 1}`}
-                  placeholder={`Priority ${idx + 1}`}
-                  className={`min-w-0 flex-1 resize-none overflow-hidden bg-transparent outline-none text-[13.5px] leading-[1.4] rounded px-1 -mx-1 focus:bg-white/10 transition-colors ${
-                    isNow ? 'font-[560]' : 'font-[430] opacity-75'
-                  } ${item.done ? 'line-through decoration-1 opacity-65' : ''}`}
-                  style={{
-                    color: !hasText ? mutedColor : item.done ? mutedColor : textColor,
-                    textDecorationColor: mutedColor,
-                  }}
-                />
+              {isNow && (
+                <span
+                  aria-hidden="true"
+                  className="font-mono-num text-[9.5px] font-semibold uppercase tracking-[0.1em] shrink-0"
+                  style={{ color: accent }}
+                >
+                  Now
+                </span>
               )}
+
+              <input
+                type="text"
+                value={item.text}
+                onChange={(e) => onChangeText(idx as 0 | 1 | 2, e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && hasText) {
+                    e.preventDefault();
+                    onToggleDone(idx as 0 | 1 | 2);
+                  }
+                }}
+                aria-label={isNow ? `Now — Priority ${idx + 1}` : `Priority ${idx + 1}`}
+                placeholder={`Priority ${idx + 1}`}
+                title={hasText ? item.text : `Priority ${idx + 1}`}
+                className={`min-w-0 flex-1 bg-transparent outline-none text-[13.5px] leading-[1.35] rounded px-1 -mx-1 focus:bg-white/10 transition-colors truncate ${
+                  isNow ? 'font-[560]' : 'font-[430] opacity-72'
+                } ${item.done ? 'line-through decoration-1 opacity-60' : ''}`}
+                style={{
+                  color: !hasText ? mutedColor : item.done ? mutedColor : textColor,
+                  textDecorationColor: mutedColor,
+                }}
+              />
 
               {hasText && !item.done && (
                 <button

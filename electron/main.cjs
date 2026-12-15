@@ -63,20 +63,15 @@ const MAIN_MIN_HEIGHT = 520;
 const MAIN_DEFAULT_WIDTH = 840;
 const MAIN_DEFAULT_HEIGHT = 680;
 
-const MINI_LIVE_SPEC = { defaultW: 440, defaultH: 68, minW: 340, maxW: 580, minH: 64, maxH: 76 };
-const MINI_BAR_SPEC = { defaultW: 760, defaultH: 92, minW: 540, maxW: 1120, minH: 88, maxH: 108 };
-const MINI_CARD_SPEC = { defaultW: 360, defaultH: 236, minW: 320, maxW: 480, minH: 212, maxH: 300 };
+const MINI_LIVE_SPEC = { defaultW: 520, defaultH: 62, minW: 380, maxW: 680, minH: 58, maxH: 68 };
+const MINI_BAR_SPEC = { defaultW: 780, defaultH: 86, minW: 560, maxW: 1120, minH: 82, maxH: 98 };
 
 function normalizeMiniLayout(layout) {
-  if (layout === 'card') return 'card';
-  if (layout === 'bar') return 'bar';
-  return 'live';
+  return layout === 'bar' ? 'bar' : 'live';
 }
 
 function getMiniSpec(layout) {
-  if (layout === 'card') return MINI_CARD_SPEC;
-  if (layout === 'bar') return MINI_BAR_SPEC;
-  return MINI_LIVE_SPEC;
+  return layout === 'bar' ? MINI_BAR_SPEC : MINI_LIVE_SPEC;
 }
 
 let mainWindow = null;
@@ -283,36 +278,6 @@ function computeMiniBounds(targetLayout) {
       minH: s.minH,
       maxW: Math.min(s.maxW, area.width - 24),
       maxH: s.maxH,
-    };
-  }
-
-  if (targetLayout === 'card') {
-    const s = MINI_CARD_SPEC;
-    const width =
-      typeof remembered?.width === 'number'
-        ? Math.min(Math.max(remembered.width, s.minW), Math.min(s.maxW, area.width - 24))
-        : s.defaultW;
-    const height =
-      typeof remembered?.height === 'number'
-        ? Math.min(Math.max(remembered.height, s.minH), Math.min(s.maxH, area.height - 24))
-        : s.defaultH;
-    const x =
-      typeof remembered?.x === 'number'
-        ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
-        : area.x + area.width - width - 24;
-    const y =
-      typeof remembered?.y === 'number'
-        ? Math.min(Math.max(remembered.y, area.y + 12), area.y + area.height - height - 12)
-        : area.y + 24;
-    return {
-      x: Math.round(x),
-      y: Math.round(y),
-      width: Math.round(width),
-      height: Math.round(height),
-      minW: s.minW,
-      minH: s.minH,
-      maxW: Math.min(s.maxW, area.width - 24),
-      maxH: Math.min(s.maxH, area.height - 24),
     };
   }
 

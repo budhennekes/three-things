@@ -12,9 +12,9 @@ Everything saves locally on your Mac in plain JSON. Free, offline, and no accoun
 
 ## Get it for Mac
 
-**[Download In Threes 1.0.0 Preview 7 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.7/InThrees-1.0.0-preview.7-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
+**[Download In Threes 1.0.0 Preview 8 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.8/InThrees-1.0.0-preview.8-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
 
-1. Unzip **`InThrees-1.0.0-preview.7-mac-arm64.zip`** and drag **`In Threes.app`** into **Applications**. *(Upgrading from an earlier preview? Quit it (`⌘Q`) from your Menu Bar first—your tasks and notes carry over automatically.)*
+1. Unzip **`InThrees-1.0.0-preview.8-mac-arm64.zip`** and drag **`In Threes.app`** into **Applications**. *(Upgrading from an earlier preview? Quit it (`⌘Q`) from your Menu Bar first—your tasks and notes carry over automatically.)*
 2. **First launch (macOS security prompt):** Because this preview build isn't notarized by Apple yet *(App Store build is on the way)*, macOS blocks the first open with *"“In Threes” Not Opened — Apple could not verify “In Threes” is free of malware…"*:
    - Click **Done** *(do **not** click Move to Trash)*.
    - Open **System Settings → Privacy & Security** and scroll down to the **Security** section.
@@ -36,11 +36,11 @@ In Threes stays small on purpose. Every morning starts blank. Yesterday stays tu
 
 **Two spaces, one keystroke apart.** Keep **Personal** (`⌘1`) and **Work** (`⌘2`) completely separate so grocery runs and quarterly reviews never share a screen.
 
-**Live Activity Mini HUD (`⌘M`) & Menu Bar (`⌘⇧3`).** Tap `⌘M` to collapse into a sleek **Live Activity pill** floating over your desktop—showing just your current `NOW` task, a 1-click completion orb, and a 3-segment live progress bar (hover to switch to 3-column Bar, Corner Card, or Scene backdrop). Or press `⌘⇧3` from any app to drop down the **Menu Bar** quick view and check something off in two seconds.
+**Horizontal Live Activity Mini HUD (`⌘M`) & Menu Bar (`⌘⇧3`).** Tap `⌘M` to collapse into a sleek horizontal **Live Activity pill** floating over your desktop—showing your active `NOW` task, a quiet `Next:` whisper, a 1-click completion orb, and a 3-segment live progress bar. Hover to expand into a horizontal **3-column Bar** or switch between frosted Glass and your backdrop Scene. Or press `⌘⇧3` from any app to drop down the **Menu Bar** quick view and check something off in two seconds.
 
 <p align="center">
-  <img src="screenshots/mini-live-activity.png" alt="In Threes floating Live Activity Mini HUD pill" width="440" /><br />
-  <sub><strong>Live Activity Mini HUD (<code>⌘M</code>)</strong>: compact translucent pill focused on your active NOW task with 1-click completion and live 3-segment progress.</sub>
+  <img src="screenshots/mini-live-activity.png" alt="In Threes floating horizontal Live Activity Mini HUD pill" width="520" /><br />
+  <sub><strong>Horizontal Live Activity Mini HUD (<code>⌘M</code>)</strong>: low-profile translucent pill focused on your active NOW task, Next preview, and live 3-segment progress.</sub>
 </p>
 
 **A calmer backdrop—one click from the bottom bar (`⌘B`).** Switch between 8 full-bleed photographs (including **Horizon** and **Cobalt Glow**), 3 daylight watercolor paintings, and 4 textured solids (**Graphite**, **Paper**, **Sage**, **Sky**) without digging through Settings. Every image ships inside the app and works offline.
@@ -72,7 +72,7 @@ Open the command menu with `⌘K` to jump anywhere without touching the trackpad
 | `⌘⇧3` | Toggle Menu Bar quick popover from any app |
 | `⌘1` / `⌘2` | Switch between Personal and Work |
 | `⌘⇧F` | Focus mode (show a single priority) |
-| `⌘M` | Toggle floating Live Activity Mini HUD (Bar / Card inside) |
+| `⌘M` | Toggle floating horizontal Live Activity Mini HUD |
 | `⌘B` | Open quick Background switcher |
 | `⌘H` | Open Past history drawer |
 | `⌘[` / `⌘]` | Step to previous or next day, week, or month |

@@ -755,7 +755,7 @@ export default function App() {
     return (
       <div
         className={`relative flex h-full w-full flex-col overflow-hidden ${
-          isLivePill ? 'rounded-[34px]' : 'rounded-[14px]'
+          isLivePill ? 'rounded-full' : 'rounded-[18px]'
         }`}
         style={
           {
