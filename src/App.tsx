@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, History, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, History, Palette, X } from 'lucide-react';
 import { getBackdropById } from './constants/backdrops';
 import {
   AppearanceSettings,
@@ -18,6 +18,7 @@ import {
   clearNotesWithUndo,
   clearPeriodWithUndo,
   formatPeriodLabel,
+  getActiveNowIndex,
   getCompletionSummary,
   getListItems,
   getPeriodExtras,
@@ -27,6 +28,7 @@ import {
   loadStoreLocal,
   makeListKey,
   normalizeStore,
+  promotePriorityToNow,
   removeExtraTask,
   reorderPriorities,
   rollPeriodKeysForward,
@@ -40,9 +42,10 @@ import {
   updateNotesText,
   updatePriorityText,
 } from './utils/threeThings';
+import { isAppleWebKitHost } from './utils/appleHost';
 import { TopBar } from './components/TopBar';
 import { SpaceSwitcher } from './components/SpaceSwitcher';
-import { PriorityRow } from './components/PriorityRow';
+import { PriorityHierarchyRole, PriorityRow } from './components/PriorityRow';
 import { InlineIntro } from './components/InlineIntro';
 import { CompletionRitual } from './components/CompletionRitual';
 import { FocusView } from './components/FocusView';
@@ -342,7 +345,19 @@ export default function App() {
     void window.threeThingsBridge?.setMiniSurface(nextSurface);
   }, []);
 
+  // Sync Mini layout & floating pin state when hosted inside Bitrig native Apple shell
+  const appleWindowLayout = viewMode === 'mini' ? store.appearance.miniLayout : 'all';
+  useEffect(() => {
+    window.webkit?.messageHandlers?.miniWindow?.postMessage(appleWindowLayout);
+  }, [appleWindowLayout]);
+
+  const applePinned = viewMode === 'mini' ? miniFloatingPin : store.appearance.alwaysOnTop;
+  useEffect(() => {
+    window.webkit?.messageHandlers?.pinWindow?.postMessage(applePinned);
+  }, [applePinned]);
+
   const handleToggleAlwaysOnTop = useCallback(() => {
+    if (!window.webkit?.messageHandlers?.pinWindow && !window.threeThingsBridge) return;
     if (isMiniWindowMode || viewMode === 'mini') {
       setMiniFloatingPin((prev) => {
         const next = !prev;
@@ -388,6 +403,11 @@ export default function App() {
       if (mod && key === 'k') {
         e.preventDefault();
         setCommandOpen((v) => !v);
+        return;
+      }
+      if (mod && key === 'b' && !e.shiftKey) {
+        e.preventDefault();
+        setBackgroundsOpen((v) => !v);
         return;
       }
       if (mod && key === 'h') {
@@ -540,6 +560,12 @@ export default function App() {
       reorderPriorities(prev, prev.activeSpace, activePeriodHorizon, activePeriodKey, from, to)
     );
     requestAnimationFrame(() => rowInputRefs.current[to]?.focus());
+  };
+
+  const handlePromoteToNow = (index: 0 | 1 | 2) => {
+    setStore((prev) =>
+      promotePriorityToNow(prev, prev.activeSpace, activePeriodHorizon, activePeriodKey, index)
+    );
   };
 
   reorderCallbackRef.current = (from, to) => {
@@ -725,9 +751,12 @@ export default function App() {
 
   if (isMiniWindowMode) {
     const isGlassSurface = store.appearance.miniSurface === 'glass';
+    const isLivePill = store.appearance.miniLayout === 'live';
     return (
       <div
-        className="relative flex h-full w-full flex-col overflow-hidden rounded-[14px]"
+        className={`relative flex h-full w-full flex-col overflow-hidden ${
+          isLivePill ? 'rounded-[34px]' : 'rounded-[14px]'
+        }`}
         style={
           {
             '--tt-text': isGlassSurface ? '#f7f4ec' : backdrop.textColor,
@@ -784,8 +813,29 @@ export default function App() {
         scrim={store.appearance.scrim}
       />
       <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
-      {/* Floating Mini Bar or Corner Card (web preview fallback) */}
-      {viewMode === 'mini' ? (
+      {/* Dedicated full-screen 2-step onboarding: zero workspace chrome until finished or skipped */}
+      {introStep !== null ? (
+        <InlineIntro
+          step={introStep}
+          activeBackdropId={store.appearance.backdrop}
+          onSelectBackdrop={(id) => handleUpdateAppearance({ backdrop: id })}
+          onNext={() => setIntroStep(2)}
+          onBack={() => setIntroStep(1)}
+          onCommitFirstPriority={(text) => {
+            setIntroStep(null);
+            setHorizon('today');
+            setStore((prev) => {
+              const todayKey = getPeriodKey('today', now);
+              const updated = updatePriorityText(prev, prev.activeSpace, 'today', todayKey, 0, text);
+              return { ...updated, introDismissed: true };
+            });
+            requestAnimationFrame(() => rowInputRefs.current[1]?.focus());
+          }}
+          onSkip={dismissIntro}
+          isLight={isLight}
+          isMacElectron={isMacElectron}
+        />
+      ) : viewMode === 'mini' ? (
         <MiniView
           space={activeSpace}
           onSpaceChange={(s) => setStore((prev) => ({ ...prev, activeSpace: s }))}
@@ -965,34 +1015,6 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Interactive 2-step first-run welcome */}
-                    {introStep !== null && (
-                      <InlineIntro
-                        step={introStep}
-                        activeBackdropId={store.appearance.backdrop}
-                        onSelectBackdrop={(id) => handleUpdateAppearance({ backdrop: id })}
-                        onNext={() => setIntroStep(2)}
-                        onBack={() => setIntroStep(1)}
-                        onCommitFirstPriority={(text) => {
-                          setIntroStep(null);
-                          setStore((prev) => {
-                            const updated = updatePriorityText(
-                              prev,
-                              prev.activeSpace,
-                              activePeriodHorizon,
-                              activePeriodKey,
-                              0,
-                              text
-                            );
-                            return { ...updated, introDismissed: true };
-                          });
-                          requestAnimationFrame(() => rowInputRefs.current[1]?.focus());
-                        }}
-                        onSkip={dismissIntro}
-                        isLight={isLight}
-                      />
-                    )}
-
                     {/* Neutral raised Personal / Work switch */}
                     <div className="mt-4">
                       <SpaceSwitcher
@@ -1010,45 +1032,75 @@ export default function App() {
                       />
                     </div>
 
-                    {/* Three direct-on-scene priorities with transitions.dev drag-to-reorder */}
-                    <ol
-                      ref={reorderListRef}
-                      aria-label={`${periodMeta.primary}'s three priorities`}
-                      className="t-reorder mt-4"
-                    >
-                      {currentItems.map((item, idx) => (
-                        <PriorityRow
-                          key={item.id}
-                          index={idx as 0 | 1 | 2}
-                          item={item}
-                          onChangeText={(text) => handleChangePriorityText(idx as 0 | 1 | 2, text)}
-                          onToggleDone={() => handleTogglePriorityDone(idx as 0 | 1 | 2)}
-                          onMoveUp={
-                            idx > 0
-                              ? () => handleReorderPriority(idx as 0 | 1 | 2, (idx - 1) as 0 | 1 | 2)
-                              : undefined
-                          }
-                          onMoveDown={
-                            idx < 2
-                              ? () => handleReorderPriority(idx as 0 | 1 | 2, (idx + 1) as 0 | 1 | 2)
-                              : undefined
-                          }
-                          onFocusItem={() => handleOpenFocusForItem(idx as 0 | 1 | 2)}
-                          onNavigateRow={(delta) => {
-                            const next = idx + delta;
-                            if (next >= 0 && next <= 2) {
-                              rowInputRefs.current[next]?.focus();
-                            }
-                          }}
-                          inputRef={(el) => {
-                            rowInputRefs.current[idx] = el;
-                          }}
-                          isLight={isLight}
-                          isLast={idx === 2}
-                          condensed={activeSummary.allThreeComplete}
-                        />
-                      ))}
-                    </ol>
+                    {/* Three direct-on-scene priorities with clear NOW vs UP NEXT hierarchy */}
+                    {(() => {
+                      const activeNowIndex = getActiveNowIndex(currentItems);
+                      const firstUpNextIndex =
+                        activeNowIndex !== null
+                          ? currentItems.findIndex(
+                              (it, i) => i > activeNowIndex && !it.done
+                            )
+                          : -1;
+                      return (
+                        <ol
+                          ref={reorderListRef}
+                          aria-label={`${periodMeta.primary}'s three priorities`}
+                          className="t-reorder mt-4"
+                        >
+                          {currentItems.map((item, idx) => {
+                            const role: PriorityHierarchyRole = item.done
+                              ? 'done'
+                              : activeNowIndex === idx
+                                ? 'now'
+                                : activeNowIndex === null && listIsEmpty && idx === 0
+                                  ? 'empty-lead'
+                                  : 'next';
+                            return (
+                              <PriorityRow
+                                key={item.id}
+                                index={idx as 0 | 1 | 2}
+                                item={item}
+                                role={role}
+                                showUpNextDivider={
+                                  !activeSummary.allThreeComplete &&
+                                  firstUpNextIndex === idx
+                                }
+                                onChangeText={(text) => handleChangePriorityText(idx as 0 | 1 | 2, text)}
+                                onToggleDone={() => handleTogglePriorityDone(idx as 0 | 1 | 2)}
+                                onPromoteToNow={
+                                  role === 'next' && item.text.trim().length > 0
+                                    ? () => handlePromoteToNow(idx as 0 | 1 | 2)
+                                    : undefined
+                                }
+                                onMoveUp={
+                                  idx > 0
+                                    ? () => handleReorderPriority(idx as 0 | 1 | 2, (idx - 1) as 0 | 1 | 2)
+                                    : undefined
+                                }
+                                onMoveDown={
+                                  idx < 2
+                                    ? () => handleReorderPriority(idx as 0 | 1 | 2, (idx + 1) as 0 | 1 | 2)
+                                    : undefined
+                                }
+                                onFocusItem={() => handleOpenFocusForItem(idx as 0 | 1 | 2)}
+                                onNavigateRow={(delta) => {
+                                  const next = idx + delta;
+                                  if (next >= 0 && next <= 2) {
+                                    rowInputRefs.current[next]?.focus();
+                                  }
+                                }}
+                                inputRef={(el) => {
+                                  rowInputRefs.current[idx] = el;
+                                }}
+                                isLight={isLight}
+                                isLast={idx === 2}
+                                condensed={activeSummary.allThreeComplete}
+                              />
+                            );
+                          })}
+                        </ol>
+                      );
+                    })()}
 
                     {/* Quiet contextual tip once user has started writing (dismissible forever) */}
                     {horizon === 'today' &&
@@ -1077,12 +1129,16 @@ export default function App() {
                               className="hover:underline underline-offset-4"
                               style={{ color: 'var(--tt-text)' }}
                             >
-                              Try Glass Mini (<span className="font-mono-num">⌘M</span>)
+                              Try Live Activity Mini<span className="keyboard-hint font-mono-num"> (⌘M)</span>
                             </button>
-                            <span aria-hidden="true" className="opacity-45">·</span>
-                            <span>
-                              or Menu Bar from any app (<span className="font-mono-num">⌘⇧3</span>)
-                            </span>
+                            {!isAppleWebKitHost() && (
+                              <>
+                                <span aria-hidden="true" className="opacity-45">·</span>
+                                <span>
+                                  or Menu Bar from any app (<span className="font-mono-num">⌘⇧3</span>)
+                                </span>
+                              </>
+                            )}
                             <button
                               type="button"
                               onClick={() =>
@@ -1197,7 +1253,9 @@ export default function App() {
                   ? 'Could not save to disk'
                   : saveState === 'opening'
                     ? 'Opening…'
-                    : 'Saved on this Mac'}
+                    : isAppleWebKitHost()
+                      ? 'Saved on this device'
+                      : 'Saved on this Mac'}
               </span>
               <span aria-hidden="true" style={{ color: 'var(--tt-muted)', opacity: 0.45 }}>
                 ·
@@ -1205,10 +1263,12 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setBackgroundsOpen(true)}
-                className="hover:underline underline-offset-4"
+                title="Change background (⌘B)"
+                className="inline-flex items-center gap-1.5 hover:underline underline-offset-4"
                 style={{ color: 'var(--tt-text)' }}
               >
-                Background · {backdrop.name}
+                <Palette className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+                <span>Background · {backdrop.name}</span>
               </button>
             </div>
 

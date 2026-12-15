@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Space, ThreeItems } from '../types/threeThings';
+import { getActiveNowIndex } from '../utils/threeThings';
 import { AppLogo } from './AppLogo';
 
 interface MenuBarPopoverProps {
@@ -34,6 +35,7 @@ export function MenuBarPopover({
   const filled = items.filter((i) => i.text.trim().length > 0).length;
   const completed = items.filter((i) => i.text.trim().length > 0 && i.done).length;
   const allDone = filled === 3 && completed === 3;
+  const activeNowIndex = getActiveNowIndex(items);
 
   return (
     <div className="flex h-full w-full flex-col bg-[#1b2026] text-[#f4f3ee] select-none overflow-hidden rounded-[12px] border border-white/[0.12]">
@@ -79,10 +81,11 @@ export function MenuBarPopover({
         </div>
       </div>
 
-      {/* Three priorities */}
+      {/* Three priorities — active NOW item subtly elevated */}
       <ol className="flex-1 flex flex-col justify-center px-3.5 py-1.5">
         {items.map((item, idx) => {
           const hasText = item.text.trim().length > 0;
+          const isNow = activeNowIndex === idx;
           return (
             <li
               key={item.id}
@@ -93,12 +96,16 @@ export function MenuBarPopover({
             >
               <span
                 aria-hidden="true"
-                className="font-mono-num text-[10.5px] w-4 shrink-0"
+                className="font-mono-num text-[10.5px] w-4 shrink-0 flex items-center"
                 style={{
-                  color: item.done ? BAR_COLORS[idx] : 'rgba(196, 201, 207, 0.55)',
+                  color: item.done
+                    ? BAR_COLORS[idx]
+                    : isNow
+                      ? '#efb25f'
+                      : 'rgba(196, 201, 207, 0.5)',
                 }}
               >
-                0{idx + 1}
+                {isNow ? '●' : `0${idx + 1}`}
               </span>
 
               <input
@@ -111,17 +118,19 @@ export function MenuBarPopover({
                     onToggleDone(idx as 0 | 1 | 2);
                   }
                 }}
-                aria-label={`Priority ${idx + 1}`}
+                aria-label={isNow ? `Now — Priority ${idx + 1}` : `Priority ${idx + 1}`}
                 placeholder={`Priority ${idx + 1}`}
-                className={`min-w-0 flex-1 bg-transparent outline-none text-[13.5px] leading-[1.35] rounded px-1 -mx-1 focus:bg-white/[0.08] transition-colors ${
-                  item.done ? 'priority-done-text' : ''
-                }`}
+                className={`min-w-0 flex-1 bg-transparent outline-none leading-[1.35] rounded px-1 -mx-1 focus:bg-white/[0.08] transition-colors ${
+                  isNow ? 'text-[14px] font-[550]' : 'text-[13px] font-normal'
+                } ${item.done ? 'priority-done-text' : ''}`}
                 style={{
                   color: !hasText
                     ? 'rgba(196, 201, 207, 0.45)'
                     : item.done
-                      ? 'rgba(196, 201, 207, 0.6)'
-                      : '#f4f3ee',
+                      ? 'rgba(196, 201, 207, 0.55)'
+                      : isNow
+                        ? '#f7f5f0'
+                        : 'rgba(244, 243, 238, 0.74)',
                   textDecorationColor: '#f4f3ee',
                 }}
               />

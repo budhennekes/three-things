@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { BACKDROPS } from '../constants/backdrops';
 import { BackdropId, Horizon, Space, ViewMode } from '../types/threeThings';
+import { canPinWindow } from '../utils/appleHost';
 import { ModalShell } from './Transitions';
 
 interface CommandAction {
@@ -59,14 +60,16 @@ export function CommandPalette({
       { id: 'space-work', group: 'Space', label: 'Switch to Work', shortcut: '⌘2', run: () => onSetSpace('work') },
       { id: 'mode-all', group: 'View', label: 'All three view', shortcut: 'Esc', run: () => onSetViewMode('all') },
       { id: 'mode-focus', group: 'View', label: 'Enter Focus mode', shortcut: '⌘⇧F', run: () => onSetViewMode('focus') },
-      { id: 'mode-mini', group: 'View', label: 'Open slim Mini bar', shortcut: '⌘M', run: () => onSetViewMode('mini') },
-      { id: 'toggle-pin', group: 'Window', label: alwaysOnTop ? 'Unpin from top' : 'Keep window always on top', shortcut: '⌘⇧T', run: onToggleAlwaysOnTop },
+      { id: 'mode-mini', group: 'View', label: 'Open Live Activity Mini HUD', shortcut: '⌘M', run: () => onSetViewMode('mini') },
+      ...(canPinWindow()
+        ? [{ id: 'toggle-pin', group: 'Window', label: alwaysOnTop ? 'Unpin from top' : 'Keep window always on top', shortcut: '⌘⇧T', run: onToggleAlwaysOnTop }]
+        : []),
       { id: 'horizon-today', group: 'Time', label: 'Go to today.', shortcut: '⌘T', run: () => { onSetHorizon('today'); onJumpToday(); } },
       { id: 'horizon-week', group: 'Time', label: 'Go to this week.', run: () => onSetHorizon('week') },
       { id: 'horizon-month', group: 'Time', label: 'Go to this month.', run: () => onSetHorizon('month') },
       { id: 'horizon-notes', group: 'Time', label: 'Open notes', run: () => onSetHorizon('notes') },
       { id: 'open-history', group: 'Time', label: 'View past tasks (History)', shortcut: '⌘H', run: onOpenHistory },
-      { id: 'open-bg', group: 'Appearance', label: 'Choose background…', run: onOpenBackgrounds },
+      { id: 'open-bg', group: 'Appearance', label: 'Choose background…', shortcut: '⌘B', run: onOpenBackgrounds },
       { id: 'toggle-sound', group: 'Appearance', label: soundEnabled ? 'Mute completion chime' : 'Enable quiet completion chime', run: onToggleSound },
       { id: 'open-share', group: 'Actions', label: 'Share / export these three', run: onOpenShare },
       { id: 'open-settings', group: 'Actions', label: 'Settings & local backup', shortcut: '⌘,', run: onOpenSettings },
@@ -194,7 +197,7 @@ export function CommandPalette({
                     </span>
                     {action.shortcut && (
                       <span
-                        className={`font-mono-num text-[11px] shrink-0 ${
+                        className={`keyboard-hint font-mono-num text-[11px] shrink-0 ${
                           active ? 'text-[#24282e]/65' : 'text-[#c4c9cf]/75'
                         }`}
                       >

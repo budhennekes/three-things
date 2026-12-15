@@ -7,6 +7,7 @@ import {
   mergeBackupNonOverwriting,
   toLocalDateKey,
 } from '../utils/threeThings';
+import { canPinWindow, saveExportFile } from '../utils/appleHost';
 import { ModalShell, ToggleSwitch } from './Transitions';
 
 interface SettingsModalProps {
@@ -52,22 +53,9 @@ export function SettingsModal({
   }, [open]);
 
   const downloadFile = async (filename: string, content: string, mime: string) => {
-    if (window.threeThingsBridge) {
-      const res = await window.threeThingsBridge.saveTextFile(filename, content);
-      if (res.canceled) return;
-      setStatus({ tone: 'info', text: res.ok ? `Saved to ${res.path || filename}` : 'Could not save file.' });
-      return;
-    }
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    setStatus({ tone: 'info', text: `Downloaded ${filename}` });
+    const res = await saveExportFile(filename, content, mime);
+    if (res.canceled) return;
+    setStatus({ tone: res.ok ? 'info' : 'error', text: res.message });
   };
 
   const handleBackup = () => {
@@ -171,27 +159,29 @@ export function SettingsModal({
             </button>
           )}
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={store.appearance.alwaysOnTop}
-            onClick={() => {
-              markInteracted('pin');
-              onToggleAlwaysOnTop();
-            }}
-            className={actionRowClass}
-          >
-            <div>
-              <span className="block">Always on top</span>
-              <span className="block text-[12px] font-normal text-[#c4c9cf]">
-                Float above other windows (⌘⇧T)
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={store.appearance.alwaysOnTop}
-              interacted={Boolean(interactedToggles.pin)}
-            />
-          </button>
+          {canPinWindow() && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={store.appearance.alwaysOnTop}
+              onClick={() => {
+                markInteracted('pin');
+                onToggleAlwaysOnTop();
+              }}
+              className={actionRowClass}
+            >
+              <div>
+                <span className="block">Always on top</span>
+                <span className="block text-[12px] font-normal text-[#c4c9cf]">
+                  Float above other windows (⌘⇧T)
+                </span>
+              </div>
+              <ToggleSwitch
+                checked={store.appearance.alwaysOnTop}
+                interacted={Boolean(interactedToggles.pin)}
+              />
+            </button>
+          )}
 
           <button
             type="button"

@@ -6,7 +6,7 @@ export type PeriodHorizon = Exclude<Horizon, 'notes'>;
 
 export type ViewMode = 'all' | 'focus' | 'mini';
 
-export type MiniLayout = 'bar' | 'card';
+export type MiniLayout = 'live' | 'bar' | 'card';
 
 export type MiniSurface = 'glass' | 'scene';
 

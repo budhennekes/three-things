@@ -63,8 +63,21 @@ const MAIN_MIN_HEIGHT = 520;
 const MAIN_DEFAULT_WIDTH = 840;
 const MAIN_DEFAULT_HEIGHT = 680;
 
+const MINI_LIVE_SPEC = { defaultW: 440, defaultH: 68, minW: 340, maxW: 580, minH: 64, maxH: 76 };
 const MINI_BAR_SPEC = { defaultW: 760, defaultH: 92, minW: 540, maxW: 1120, minH: 88, maxH: 108 };
 const MINI_CARD_SPEC = { defaultW: 360, defaultH: 236, minW: 320, maxW: 480, minH: 212, maxH: 300 };
+
+function normalizeMiniLayout(layout) {
+  if (layout === 'card') return 'card';
+  if (layout === 'bar') return 'bar';
+  return 'live';
+}
+
+function getMiniSpec(layout) {
+  if (layout === 'card') return MINI_CARD_SPEC;
+  if (layout === 'bar') return MINI_BAR_SPEC;
+  return MINI_LIVE_SPEC;
+}
 
 let mainWindow = null;
 let miniWindow = null;
@@ -73,7 +86,7 @@ let tray = null;
 let lastPopoverBlurAt = 0;
 let isQuitting = false;
 let currentMode = 'all';
-let currentMiniLayout = 'bar';
+let currentMiniLayout = 'live';
 let currentMiniSurface = 'glass';
 let savedNormalBounds = null;
 let savedMiniPositions = {};
@@ -211,7 +224,7 @@ function sendMenuCommand(command) {
 
 function saveMiniPosition(layout, bounds) {
   if (!bounds || typeof bounds.x !== 'number' || typeof bounds.y !== 'number') return;
-  const spec = layout === 'card' ? MINI_CARD_SPEC : MINI_BAR_SPEC;
+  const spec = getMiniSpec(normalizeMiniLayout(layout));
   // Ignore bounds that don't match the layout's valid envelope
   if (bounds.width < spec.minW - 10 || bounds.width > spec.maxW + 10) return;
   if (bounds.height < spec.minH - 10 || bounds.height > spec.maxH + 10) return;
@@ -245,6 +258,33 @@ function computeMiniBounds(targetLayout) {
   const display = screen.getDisplayMatching(base);
   const area = display.workArea;
   const remembered = savedMiniPositions[targetLayout];
+
+  if (targetLayout === 'live') {
+    const s = MINI_LIVE_SPEC;
+    const width =
+      typeof remembered?.width === 'number'
+        ? Math.min(Math.max(remembered.width, s.minW), Math.min(s.maxW, area.width - 32))
+        : Math.min(s.defaultW, area.width - 40);
+    const height = s.defaultH;
+    const x =
+      typeof remembered?.x === 'number'
+        ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
+        : Math.round(area.x + (area.width - width) / 2);
+    const y =
+      typeof remembered?.y === 'number'
+        ? Math.min(Math.max(remembered.y, area.y + 8), area.y + area.height - height - 12)
+        : area.y + 10;
+    return {
+      x: Math.round(x),
+      y: Math.round(y),
+      width: Math.round(width),
+      height: Math.round(height),
+      minW: s.minW,
+      minH: s.minH,
+      maxW: Math.min(s.maxW, area.width - 24),
+      maxH: s.maxH,
+    };
+  }
 
   if (targetLayout === 'card') {
     const s = MINI_CARD_SPEC;
@@ -413,7 +453,7 @@ function showMiniWindowWithLayout(targetLayout, targetSurface) {
 }
 
 function applyViewModeGeometry(mode, miniLayout = currentMiniLayout, miniSurface = currentMiniSurface) {
-  const targetLayout = miniLayout === 'card' ? 'card' : 'bar';
+  const targetLayout = normalizeMiniLayout(miniLayout);
   const targetSurface = miniSurface === 'scene' ? 'scene' : 'glass';
 
   if (mode === 'mini') {
@@ -510,9 +550,9 @@ function buildAppMenu() {
       submenu: [
         { label: 'All Three', click: () => sendMenuCommand('view-all') },
         { label: 'Focus Mode', accelerator: 'CmdOrCtrl+Shift+F', click: () => sendMenuCommand('view-focus') },
-        { label: 'Mini HUD', accelerator: 'CmdOrCtrl+M', click: () => sendMenuCommand('view-mini') },
+        { label: 'Live Activity Mini HUD', accelerator: 'CmdOrCtrl+M', click: () => sendMenuCommand('view-mini') },
         { type: 'separator' },
-        { label: 'Background…', click: () => sendMenuCommand('open-backgrounds') },
+        { label: 'Background…', accelerator: 'CmdOrCtrl+B', click: () => sendMenuCommand('open-backgrounds') },
         { label: 'Toggle Always on Top', accelerator: 'CmdOrCtrl+Shift+T', click: () => sendMenuCommand('toggle-pin') },
         { label: 'Reset Window Size', accelerator: 'CmdOrCtrl+0', click: () => resetMainWindowSize() },
         { type: 'separator' },
@@ -660,7 +700,7 @@ function buildTray() {
     const contextMenu = Menu.buildFromTemplate([
       { label: 'Quick Menu Bar View (⌘⇧3)', click: () => togglePopover() },
       { label: 'Open Full Window', click: () => sendMenuCommand('view-all') },
-      { label: 'Open Glass Mini HUD (⌘M)', click: () => sendMenuCommand('view-mini') },
+      { label: 'Open Live Activity Mini (⌘M)', click: () => sendMenuCommand('view-mini') },
       { type: 'separator' },
       { label: 'Focus Mode', click: () => sendMenuCommand('view-focus') },
       { label: 'Reset Window Size (⌘0)', click: () => resetMainWindowSize() },
@@ -676,7 +716,7 @@ function createWindow() {
   savedNormalBounds = initialBounds;
 
   const savedStore = readJsonSafe(DATA_FILE, BACKUP_FILE);
-  if (savedStore?.appearance?.miniLayout === 'card') currentMiniLayout = 'card';
+  currentMiniLayout = normalizeMiniLayout(savedStore?.appearance?.miniLayout);
   if (savedStore?.appearance?.miniSurface === 'scene') currentMiniSurface = 'scene';
 
   mainWindow = new BrowserWindow({

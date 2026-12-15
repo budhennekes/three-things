@@ -15,7 +15,7 @@ interface TopBarProps {
 const MODES: { id: ViewMode; label: string; title: string }[] = [
   { id: 'all', label: 'All three', title: 'Show all three priorities' },
   { id: 'focus', label: 'Focus', title: 'Focus on one priority (⌘⇧F)' },
-  { id: 'mini', label: 'Mini', title: 'Floating Frosted Glass Mini HUD (⌘M)' },
+  { id: 'mini', label: 'Mini', title: 'Floating Live Activity HUD (⌘M)' },
 ];
 
 export function TopBar({
@@ -109,7 +109,7 @@ export function TopBar({
           className={utilBtnClass}
         >
           <Command className="w-3.5 h-3.5" aria-hidden="true" />
-          <span className="font-mono-num text-[11px]">K</span>
+          <span className="keyboard-hint font-mono-num text-[11px]">K</span>
         </button>
 
         <button

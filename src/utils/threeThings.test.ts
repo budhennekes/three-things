@@ -8,12 +8,14 @@ import {
   createBackupPayload,
   createFreshStore,
   formatSharePayload,
+  getActiveNowIndex,
   getListItems,
   getMomentumStats,
   getPeriodExtras,
   getPeriodKey,
   getYesterdayUnfinishedCount,
   mergeBackupNonOverwriting,
+  promotePriorityToNow,
   rollPeriodKeysForward,
   togglePriorityDone,
   undoClearNotes,
@@ -201,4 +203,34 @@ test('rollPeriodKeysForward advances active periods across midnight without disr
   const browsingPast = { today: '2026-12-01', week: '2026-12-07', month: '2026-12' };
   const preserved = rollPeriodKeysForward(browsingPast, dec9, dec10);
   assert.equal(preserved.today, '2026-12-01');
+});
+
+test('Now vs Next hierarchy tracks first unfinished task, promotes queued tasks, and defaults Mini to Live Activity', () => {
+  const today = '2026-12-15';
+  let store = createFreshStore();
+  assert.equal(store.appearance.miniLayout, 'live');
+  assert.equal(getActiveNowIndex(getListItems(store, 'personal', 'today', today)), null);
+
+  store = updatePriorityText(store, 'personal', 'today', today, 0, 'Write launch post');
+  store = updatePriorityText(store, 'personal', 'today', today, 1, 'Record demo video');
+  store = updatePriorityText(store, 'personal', 'today', today, 2, 'Email beta testers');
+  assert.equal(getActiveNowIndex(getListItems(store, 'personal', 'today', today)), 0);
+
+  // Promoting item 2 ("Email beta testers") puts it into the NOW slot (0)
+  store = promotePriorityToNow(store, 'personal', 'today', today, 2);
+  let items = getListItems(store, 'personal', 'today', today);
+  assert.equal(items[0].text, 'Email beta testers');
+  assert.equal(getActiveNowIndex(items), 0);
+
+  // Completing NOW automatically advances NOW to slot 1
+  store = togglePriorityDone(store, 'personal', 'today', today, 0).store;
+  items = getListItems(store, 'personal', 'today', today);
+  assert.equal(getActiveNowIndex(items), 1);
+
+  // Promoting slot 2 while slot 0 is done puts slot 2 into slot 1 (preserving completed slot 0)
+  store = promotePriorityToNow(store, 'personal', 'today', today, 2);
+  items = getListItems(store, 'personal', 'today', today);
+  assert.equal(items[0].done, true);
+  assert.equal(items[1].text, 'Record demo video');
+  assert.equal(getActiveNowIndex(items), 1);
 });

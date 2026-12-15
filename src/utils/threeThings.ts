@@ -620,7 +620,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   alwaysOnTop: false,
   soundEnabled: true,
   reducedMotion: false,
-  miniLayout: 'bar',
+  miniLayout: 'live',
   miniSurface: 'glass',
 };
 
@@ -681,7 +681,12 @@ export function normalizeStore(raw: unknown, now: Date = new Date()): ThreeThing
           ? parsed.appearance.soundEnabled
           : true,
       reducedMotion: Boolean(parsed.appearance?.reducedMotion),
-      miniLayout: parsed.appearance?.miniLayout === 'card' ? 'card' : 'bar',
+      miniLayout:
+        parsed.appearance?.miniLayout === 'card'
+          ? 'card'
+          : parsed.appearance?.miniLayout === 'bar'
+            ? 'bar'
+            : 'live',
       miniSurface: parsed.appearance?.miniSurface === 'scene' ? 'scene' : 'glass',
     },
     introDismissed: Boolean(parsed.introDismissed),
@@ -692,7 +697,9 @@ export function normalizeStore(raw: unknown, now: Date = new Date()): ThreeThing
 
 export function loadStoreLocal(now: Date = new Date()): ThreeThingsStore {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      (typeof window !== 'undefined' ? window.initialPlannerStore : undefined) ??
+      window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return createFreshStore(now);
     return normalizeStore(JSON.parse(raw), now);
   } catch {
@@ -701,11 +708,56 @@ export function loadStoreLocal(now: Date = new Date()): ThreeThingsStore {
 }
 
 export function saveStoreLocal(store: ThreeThingsStore): void {
+  const serialized = JSON.stringify(store);
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    window.localStorage.setItem(STORAGE_KEY, serialized);
   } catch {
     // Ignore storage quota errors in restricted webviews
   }
+  if (typeof window !== 'undefined') {
+    window.webkit?.messageHandlers?.persistStore?.postMessage(serialized);
+    window.initialPlannerStore = serialized;
+  }
+}
+
+/**
+ * Returns the index of the single primary "NOW" task:
+ * the first non-empty, unfinished priority in the list (or null if none).
+ */
+export function getActiveNowIndex(items: ThreeItems): 0 | 1 | 2 | null {
+  for (let i = 0; i < 3; i += 1) {
+    if (items[i].text.trim().length > 0 && !items[i].done) {
+      return i as 0 | 1 | 2;
+    }
+  }
+  return null;
+}
+
+/**
+ * Promotes a queued priority to become the active "NOW" task by placing it
+ * in the first unfinished slot (preserving completed tasks above it).
+ */
+export function promotePriorityToNow(
+  store: ThreeThingsStore,
+  space: Space,
+  horizon: PeriodHorizon,
+  periodKey: string,
+  index: 0 | 1 | 2
+): ThreeThingsStore {
+  const items = getListItems(store, space, horizon, periodKey);
+  const targetSlot = getActiveNowIndex(items);
+  if (targetSlot === null || targetSlot === index) return store;
+
+  const key = makeListKey(space, horizon, periodKey);
+  const next = [{ ...items[0] }, { ...items[1] }, { ...items[2] }];
+  const [moved] = next.splice(index, 1);
+  next.splice(targetSlot, 0, moved);
+
+  return {
+    ...store,
+    lists: { ...store.lists, [key]: next as ThreeItems },
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 export interface MomentumStats {

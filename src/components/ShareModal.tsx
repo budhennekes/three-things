@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { PeriodHorizon, Space, ThreeItems } from '../types/threeThings';
 import { formatSharePayload } from '../utils/threeThings';
+import { saveExportFile, shareTextNative } from '../utils/appleHost';
 import { ModalShell, TextSwap } from './Transitions';
 
 interface ShareModalProps {
@@ -51,32 +52,16 @@ export function ShareModal({
 
   const handleSaveText = async () => {
     const filename = `in-threes-${space}-${periodKey}.txt`;
-    if (window.threeThingsBridge) {
-      const res = await window.threeThingsBridge.saveTextFile(filename, payload + '\n');
-      if (!res.canceled) {
-        setStatus(res.ok ? `Saved to ${res.path || filename}` : 'Could not save text file.');
-      }
-      return;
+    const res = await saveExportFile(filename, payload + '\n', 'text/plain;charset=utf-8');
+    if (!res.canceled) {
+      setStatus(res.message);
     }
-    const blob = new Blob([payload + '\n'], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    setStatus(`Saved ${filename}`);
   };
 
   const handleMacShare = async () => {
-    if (window.threeThingsBridge) {
-      const res = await window.threeThingsBridge.shareText(payload);
-      if (res.ok) {
-        setStatus('Opened macOS Share menu.');
-        return;
-      }
+    if (await shareTextNative(payload)) {
+      setStatus('Opened Share menu.');
+      return;
     }
     await handleCopy();
   };

@@ -164,7 +164,7 @@ export function FocusView({
         </button>
 
         {hasText && (
-          <span className="font-mono-num text-[11px]" style={{ color: 'var(--tt-muted)' }}>
+          <span className="keyboard-hint font-mono-num text-[11px]" style={{ color: 'var(--tt-muted)' }}>
             ⌘Enter
           </span>
         )}
