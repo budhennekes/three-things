@@ -15,7 +15,7 @@ interface TopBarProps {
 const MODES: { id: ViewMode; label: string; title: string }[] = [
   { id: 'all', label: 'All three', title: 'Show all three priorities' },
   { id: 'focus', label: 'Focus', title: 'Focus on one priority (⌘⇧F)' },
-  { id: 'mini', label: 'Mini', title: 'Floating Live Activity HUD (⌘M)' },
+  { id: 'mini', label: 'Mini', title: 'Floating vertical Mini card (⌘M)' },
 ];
 
 export function TopBar({

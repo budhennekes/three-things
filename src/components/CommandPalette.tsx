@@ -60,7 +60,7 @@ export function CommandPalette({
       { id: 'space-work', group: 'Space', label: 'Switch to Work', shortcut: '⌘2', run: () => onSetSpace('work') },
       { id: 'mode-all', group: 'View', label: 'All three view', shortcut: 'Esc', run: () => onSetViewMode('all') },
       { id: 'mode-focus', group: 'View', label: 'Enter Focus mode', shortcut: '⌘⇧F', run: () => onSetViewMode('focus') },
-      { id: 'mode-mini', group: 'View', label: 'Open Live Activity Mini HUD', shortcut: '⌘M', run: () => onSetViewMode('mini') },
+      { id: 'mode-mini', group: 'View', label: 'Open floating Mini card', shortcut: '⌘M', run: () => onSetViewMode('mini') },
       ...(canPinWindow()
         ? [{ id: 'toggle-pin', group: 'Window', label: alwaysOnTop ? 'Unpin from top' : 'Keep window always on top', shortcut: '⌘⇧T', run: onToggleAlwaysOnTop }]
         : []),

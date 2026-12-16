@@ -785,6 +785,7 @@ export default function App() {
             items={currentItems}
             onChangeText={handleChangePriorityText}
             onToggleDone={handleTogglePriorityDone}
+            onPromoteToNow={handlePromoteToNow}
             onOpenFocus={handleOpenFocusForItem}
             onExpand={() => void window.threeThingsBridge?.openMainWindow('all')}
             alwaysOnTop={miniFloatingPin}
@@ -854,6 +855,7 @@ export default function App() {
           items={currentItems}
           onChangeText={handleChangePriorityText}
           onToggleDone={handleTogglePriorityDone}
+          onPromoteToNow={handlePromoteToNow}
           onOpenFocus={handleOpenFocusForItem}
           onExpand={() => handleViewModeChange('all')}
           alwaysOnTop={miniFloatingPin}

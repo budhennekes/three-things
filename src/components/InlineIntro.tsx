@@ -564,7 +564,7 @@ export function InlineIntro({
                   </div>
 
                   <p className="mt-3 text-[11.5px] leading-[1.45] opacity-72">
-                    Float a slim horizontal pill over any app so you never lose the thread.
+                    Float a sleek mini card or live pill over any app so you never lose the thread.
                   </p>
                 </div>
 

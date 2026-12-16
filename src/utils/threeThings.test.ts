@@ -205,10 +205,10 @@ test('rollPeriodKeysForward advances active periods across midnight without disr
   assert.equal(preserved.today, '2026-12-01');
 });
 
-test('Now vs Next hierarchy tracks first unfinished task, promotes queued tasks, and defaults Mini to Live Activity', () => {
+test('Now vs Next hierarchy tracks first unfinished task, promotes queued tasks, and defaults Mini to Vertical Card', () => {
   const today = '2026-12-15';
   let store = createFreshStore();
-  assert.equal(store.appearance.miniLayout, 'live');
+  assert.equal(store.appearance.miniLayout, 'card');
   assert.equal(getActiveNowIndex(getListItems(store, 'personal', 'today', today)), null);
 
   store = updatePriorityText(store, 'personal', 'today', today, 0, 'Write launch post');

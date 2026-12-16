@@ -620,7 +620,7 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   alwaysOnTop: false,
   soundEnabled: true,
   reducedMotion: false,
-  miniLayout: 'live',
+  miniLayout: 'card',
   miniSurface: 'glass',
 };
 
@@ -681,7 +681,7 @@ export function normalizeStore(raw: unknown, now: Date = new Date()): ThreeThing
           ? parsed.appearance.soundEnabled
           : true,
       reducedMotion: Boolean(parsed.appearance?.reducedMotion),
-      miniLayout: parsed.appearance?.miniLayout === 'bar' ? 'bar' : 'live',
+      miniLayout: parsed.appearance?.miniLayout === 'live' ? 'live' : 'card',
       miniSurface: parsed.appearance?.miniSurface === 'scene' ? 'scene' : 'glass',
     },
     introDismissed: Boolean(parsed.introDismissed),
