@@ -46,7 +46,7 @@ import { isAppleWebKitHost } from './utils/appleHost';
 import { TopBar } from './components/TopBar';
 import { SpaceSwitcher } from './components/SpaceSwitcher';
 import { PriorityHierarchyRole, PriorityRow } from './components/PriorityRow';
-import { InlineIntro } from './components/InlineIntro';
+import { InlineIntro, OnboardingStep } from './components/InlineIntro';
 import { CompletionRitual } from './components/CompletionRitual';
 import { FocusView } from './components/FocusView';
 import { MiniView } from './components/MiniView';
@@ -89,7 +89,8 @@ export default function App() {
 
   const [viewMode, setViewMode] = useState<ViewMode>('all');
   const [focusedIndex, setFocusedIndex] = useState<0 | 1 | 2>(0);
-  const [introStep, setIntroStep] = useState<1 | 2 | null>(null);
+  const [introStep, setIntroStep] = useState<OnboardingStep | null>(null);
+  const [justFinishedIntro, setJustFinishedIntro] = useState(false);
   const [animatingCelebrationKey, setAnimatingCelebrationKey] = useState<string | null>(null);
   const [focusExtraId, setFocusExtraId] = useState<string | null>(null);
 
@@ -500,6 +501,7 @@ export default function App() {
 
   const dismissIntro = () => {
     setIntroStep(null);
+    setJustFinishedIntro(true);
     setStore((prev) => (prev.introDismissed ? prev : { ...prev, introDismissed: true }));
   };
 
@@ -813,16 +815,20 @@ export default function App() {
         scrim={store.appearance.scrim}
       />
       <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">
-      {/* Dedicated full-screen 2-step onboarding: zero workspace chrome until finished or skipped */}
+      {/* Dedicated full-screen 3-step onboarding ritual: zero workspace chrome until finished or skipped */}
       {introStep !== null ? (
         <InlineIntro
           step={introStep}
           activeBackdropId={store.appearance.backdrop}
+          soundEnabled={store.appearance.soundEnabled}
+          onToggleSound={() =>
+            handleUpdateAppearance({ soundEnabled: !store.appearance.soundEnabled })
+          }
           onSelectBackdrop={(id) => handleUpdateAppearance({ backdrop: id })}
-          onNext={() => setIntroStep(2)}
-          onBack={() => setIntroStep(1)}
+          onStepChange={(next) => setIntroStep(next)}
           onCommitFirstPriority={(text) => {
             setIntroStep(null);
+            setJustFinishedIntro(true);
             setHorizon('today');
             setStore((prev) => {
               const todayKey = getPeriodKey('today', now);
@@ -856,7 +862,11 @@ export default function App() {
           isStandaloneWindow={false}
         />
       ) : (
-        <>
+        <div
+          className={`flex flex-1 flex-col h-full w-full overflow-hidden ${
+            justFinishedIntro ? 't-workspace-enter' : ''
+          }`}
+        >
           <TopBar
             viewMode={viewMode}
             onViewModeChange={handleViewModeChange}
@@ -1283,7 +1293,7 @@ export default function App() {
               </button>
             )}
           </footer>
-        </>
+        </div>
       )}
 
       {/* Protected neutral dialogs */}

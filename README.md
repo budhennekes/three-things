@@ -12,9 +12,9 @@ Everything saves locally on your Mac in plain JSON. Free, offline, and no accoun
 
 ## Get it for Mac
 
-**[Download In Threes 1.0.0 Preview 8 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.8/InThrees-1.0.0-preview.8-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
+**[Download In Threes 1.0.0 Preview 9 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.9/InThrees-1.0.0-preview.9-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
 
-1. Unzip **`InThrees-1.0.0-preview.8-mac-arm64.zip`** and drag **`In Threes.app`** into **Applications**. *(Upgrading from an earlier preview? Quit it (`⌘Q`) from your Menu Bar first—your tasks and notes carry over automatically.)*
+1. Unzip **`InThrees-1.0.0-preview.9-mac-arm64.zip`** and drag **`In Threes.app`** into **Applications**. *(Upgrading from an earlier preview? Quit it (`⌘Q`) from your Menu Bar first—your tasks and notes carry over automatically.)*
 2. **First launch (macOS security prompt):** Because this preview build isn't notarized by Apple yet *(App Store build is on the way)*, macOS blocks the first open with *"“In Threes” Not Opened — Apple could not verify “In Threes” is free of malware…"*:
    - Click **Done** *(do **not** click Move to Trash)*.
    - Open **System Settings → Privacy & Security** and scroll down to the **Security** section.

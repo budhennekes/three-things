@@ -239,6 +239,12 @@
 .t-page-slide .t-page[data-page-id="2"] {
   --t-page-from-x: var(--page-slide-distance);
 }
+.t-page-slide[data-page="3"] .t-page[data-page-id="2"] {
+  --t-page-from-x: calc(var(--page-slide-distance) * -1);
+}
+.t-page-slide .t-page[data-page-id="3"] {
+  --t-page-from-x: var(--page-slide-distance);
+}
 .t-page-slide .t-page {
   opacity: 0;
   pointer-events: none;
@@ -251,7 +257,8 @@
   will-change: opacity, transform, filter;
 }
 .t-page-slide[data-page="1"] .t-page[data-page-id="1"],
-.t-page-slide[data-page="2"] .t-page[data-page-id="2"] {
+.t-page-slide[data-page="2"] .t-page[data-page-id="2"],
+.t-page-slide[data-page="3"] .t-page[data-page-id="3"] {
   opacity: 1;
   pointer-events: auto;
   transform: translateX(0);
@@ -470,4 +477,113 @@
 
 @media (prefers-reduced-motion: reduce) {
   .t-reorder-item { transition: none !important; animation: none !important; }
+}
+
+/* ── Onboarding arrival, 3-bar brush draw & workspace handoff ── */
+@keyframes t-bar-draw {
+  from {
+    stroke-dashoffset: 30;
+    opacity: 0.25;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.t-brand-bar {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  animation: t-bar-draw 520ms var(--ease-smooth-out) forwards;
+  animation-delay: calc(var(--bar-i, 0) * 110ms + 80ms);
+}
+
+@keyframes t-ob-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.t-ob-rise {
+  animation: t-ob-rise-in 480ms var(--ease-smooth-out) both;
+  animation-delay: calc(var(--i, 0) * 65ms + 90ms);
+  will-change: opacity, transform, filter;
+}
+
+.t-ob-stage {
+  transition:
+    opacity 260ms var(--ease-smooth-out),
+    transform 260ms var(--ease-smooth-out),
+    filter 260ms var(--ease-smooth-out);
+  will-change: opacity, transform, filter;
+}
+.t-ob-stage.is-exiting {
+  opacity: 0;
+  transform: scale(0.985);
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+@keyframes t-workspace-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.t-workspace-enter {
+  animation: t-workspace-in 380ms var(--ease-smooth-out) both;
+}
+
+@keyframes t-live-pulse {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.48;
+    transform: scale(0.86);
+  }
+}
+
+.t-live-dot {
+  animation: t-live-pulse 2.6s ease-in-out infinite;
+}
+
+.reduced-motion .t-brand-bar,
+.reduced-motion .t-ob-rise,
+.reduced-motion .t-workspace-enter,
+.reduced-motion .t-live-dot {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-brand-bar,
+  .t-ob-rise,
+  .t-workspace-enter,
+  .t-live-dot {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .t-ob-stage { transition: none !important; }
 }
