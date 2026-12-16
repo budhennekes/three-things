@@ -681,7 +681,7 @@ export function normalizeStore(raw: unknown, now: Date = new Date()): ThreeThing
           ? parsed.appearance.soundEnabled
           : true,
       reducedMotion: Boolean(parsed.appearance?.reducedMotion),
-      miniLayout: parsed.appearance?.miniLayout === 'live' ? 'live' : 'card',
+      miniLayout: 'card',
       miniSurface: parsed.appearance?.miniSurface === 'scene' ? 'scene' : 'glass',
     },
     introDismissed: Boolean(parsed.introDismissed),

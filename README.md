@@ -12,9 +12,9 @@ Everything saves locally on your Mac in plain JSON. Free, offline, and no accoun
 
 ## Get it for Mac
 
-**[Download In Threes 1.0.0 Preview 10 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.10/InThrees-1.0.0-preview.10-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
+**[Download In Threes 1.0.0 Preview 11 (.zip)](https://github.com/budhennekes/three-things/releases/download/v1.0.0-preview.11/InThrees-1.0.0-preview.11-mac-arm64.zip)** · Free · Apple Silicon (M1 or later) · [All releases](https://github.com/budhennekes/three-things/releases/latest)
 
-1. Unzip **`InThrees-1.0.0-preview.10-mac-arm64.zip`** and drag **`In Threes.app`** into **Applications**. *(Upgrading from an earlier preview? Quit it (`⌘Q`) from your Menu Bar first—your tasks and notes carry over automatically.)*
+1. Unzip **`InThrees-1.0.0-preview.11-mac-arm64.zip`** and drag **`In Threes.app`** into **Applications**. *(Upgrading from an earlier preview? Quit it (`⌘Q`) from your Menu Bar first—your tasks and notes carry over automatically.)*
 2. **First launch (macOS security prompt):** Because this preview build isn't notarized by Apple yet *(App Store build is on the way)*, macOS blocks the first open with *"“In Threes” Not Opened — Apple could not verify “In Threes” is free of malware…"*:
    - Click **Done** *(do **not** click Move to Trash)*.
    - Open **System Settings → Privacy & Security** and scroll down to the **Security** section.
@@ -36,7 +36,7 @@ In Threes stays small on purpose. Every morning starts blank. Yesterday stays tu
 
 **Two spaces, one keystroke apart.** Keep **Personal** (`⌘1`) and **Work** (`⌘2`) completely separate so grocery runs and quarterly reviews never share a screen.
 
-**Floating Vertical Mini Card (`⌘M`) & Menu Bar (`⌘⇧3`).** Tap `⌘M` to tuck your three into a sleek vertical floating card in the corner of your screen—highlighting your active `NOW` task on a frosted spotlight plate with your remaining tasks stacked cleanly below. Toggle between translucent macOS Glass and your full Scene backdrop, or collapse to a 1-task Live Activity pill anytime. Or press `⌘⇧3` from any app to drop down the **Menu Bar** quick view and check something off in two seconds.
+**Floating Vertical Mini Card (`⌘M`) & Menu Bar (`⌘⇧3`).** Tap `⌘M` to tuck all three priorities into a sleek vertical floating card in the corner of your screen—highlighting your active `NOW` task on a frosted spotlight plate with your remaining tasks stacked cleanly below. Toggle between translucent macOS Glass and your full Scene backdrop in one click. Or press `⌘⇧3` from any app to drop down the **Menu Bar** quick view and check something off in two seconds.
 
 <p align="center">
   <img src="screenshots/mini-vertical-card.png" alt="In Threes floating vertical Mini card with NOW spotlight" width="344" /><br />

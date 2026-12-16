@@ -7,7 +7,7 @@ declare global {
       messageHandlers: {
         exportFile?: Handler<{ filename: string; content: string }>;
         shareText?: Handler<string>;
-        miniWindow?: Handler<'all' | 'card' | 'live'>;
+        miniWindow?: Handler<'all' | 'card'>;
         pinWindow?: Handler<boolean>;
         persistStore?: Handler<string>;
       };

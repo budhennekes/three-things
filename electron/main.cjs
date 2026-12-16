@@ -63,15 +63,14 @@ const MAIN_MIN_HEIGHT = 520;
 const MAIN_DEFAULT_WIDTH = 840;
 const MAIN_DEFAULT_HEIGHT = 680;
 
-const MINI_CARD_SPEC = { defaultW: 344, defaultH: 256, minW: 300, maxW: 440, minH: 226, maxH: 328 };
-const MINI_LIVE_SPEC = { defaultW: 420, defaultH: 62, minW: 320, maxW: 540, minH: 58, maxH: 68 };
+const MINI_CARD_SPEC = { defaultW: 344, defaultH: 256, minW: 296, maxW: 440, minH: 224, maxH: 340 };
 
-function normalizeMiniLayout(layout) {
-  return layout === 'live' ? 'live' : 'card';
+function normalizeMiniLayout() {
+  return 'card';
 }
 
-function getMiniSpec(layout) {
-  return layout === 'live' ? MINI_LIVE_SPEC : MINI_CARD_SPEC;
+function getMiniSpec() {
+  return MINI_CARD_SPEC;
 }
 
 let mainWindow = null;
@@ -246,56 +245,36 @@ function applyMiniVibrancy(surface) {
   }
 }
 
-function computeMiniBounds(targetLayout) {
+function computeMiniBounds() {
   const base =
     savedNormalBounds ||
     (mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : getDefaultWindowBounds());
   const display = screen.getDisplayMatching(base);
   const area = display.workArea;
-  const remembered = savedMiniPositions[targetLayout];
-
-  if (targetLayout === 'live') {
-    const s = MINI_LIVE_SPEC;
-    const width =
-      typeof remembered?.width === 'number'
-        ? Math.min(Math.max(remembered.width, s.minW), Math.min(s.maxW, area.width - 32))
-        : Math.min(s.defaultW, area.width - 40);
-    const height = s.defaultH;
-    const x =
-      typeof remembered?.x === 'number'
-        ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
-        : Math.round(area.x + (area.width - width) / 2);
-    const y =
-      typeof remembered?.y === 'number'
-        ? Math.min(Math.max(remembered.y, area.y + 8), area.y + area.height - height - 12)
-        : area.y + 10;
-    return {
-      x: Math.round(x),
-      y: Math.round(y),
-      width: Math.round(width),
-      height: Math.round(height),
-      minW: s.minW,
-      minH: s.minH,
-      maxW: Math.min(s.maxW, area.width - 24),
-      maxH: s.maxH,
-    };
-  }
+  const remembered = savedMiniPositions.card;
 
   const s = MINI_CARD_SPEC;
-  const width =
-    typeof remembered?.width === 'number'
-      ? Math.min(Math.max(remembered.width, s.minW), Math.min(s.maxW, area.width - 24))
-      : s.defaultW;
-  const height =
-    typeof remembered?.height === 'number'
-      ? Math.min(Math.max(remembered.height, s.minH), Math.min(s.maxH, area.height - 24))
-      : s.defaultH;
+  const validRemembered =
+    remembered &&
+    typeof remembered.width === 'number' &&
+    typeof remembered.height === 'number' &&
+    remembered.width >= s.minW &&
+    remembered.width <= s.maxW &&
+    remembered.height >= s.minH &&
+    remembered.height <= s.maxH;
+
+  const width = validRemembered
+    ? Math.min(Math.max(remembered.width, s.minW), Math.min(s.maxW, area.width - 24))
+    : s.defaultW;
+  const height = validRemembered
+    ? Math.min(Math.max(remembered.height, s.minH), Math.min(s.maxH, area.height - 24))
+    : s.defaultH;
   const x =
-    typeof remembered?.x === 'number'
+    validRemembered && typeof remembered.x === 'number'
       ? Math.min(Math.max(remembered.x, area.x + 12), area.x + area.width - width - 12)
       : area.x + area.width - width - 24;
   const y =
-    typeof remembered?.y === 'number'
+    validRemembered && typeof remembered.y === 'number'
       ? Math.min(Math.max(remembered.y, area.y + 12), area.y + area.height - height - 12)
       : area.y + 24;
   return {
@@ -518,7 +497,7 @@ function buildAppMenu() {
       submenu: [
         { label: 'All Three', click: () => sendMenuCommand('view-all') },
         { label: 'Focus Mode', accelerator: 'CmdOrCtrl+Shift+F', click: () => sendMenuCommand('view-focus') },
-        { label: 'Live Activity Mini HUD', accelerator: 'CmdOrCtrl+M', click: () => sendMenuCommand('view-mini') },
+        { label: 'Floating Mini Card', accelerator: 'CmdOrCtrl+M', click: () => sendMenuCommand('view-mini') },
         { type: 'separator' },
         { label: 'Background…', accelerator: 'CmdOrCtrl+B', click: () => sendMenuCommand('open-backgrounds') },
         { label: 'Toggle Always on Top', accelerator: 'CmdOrCtrl+Shift+T', click: () => sendMenuCommand('toggle-pin') },
@@ -668,7 +647,7 @@ function buildTray() {
     const contextMenu = Menu.buildFromTemplate([
       { label: 'Quick Menu Bar View (⌘⇧3)', click: () => togglePopover() },
       { label: 'Open Full Window', click: () => sendMenuCommand('view-all') },
-      { label: 'Open Live Activity Mini (⌘M)', click: () => sendMenuCommand('view-mini') },
+      { label: 'Open Mini Card (⌘M)', click: () => sendMenuCommand('view-mini') },
       { type: 'separator' },
       { label: 'Focus Mode', click: () => sendMenuCommand('view-focus') },
       { label: 'Reset Window Size (⌘0)', click: () => resetMainWindowSize() },

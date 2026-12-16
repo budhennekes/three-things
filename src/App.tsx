@@ -753,12 +753,9 @@ export default function App() {
 
   if (isMiniWindowMode) {
     const isGlassSurface = store.appearance.miniSurface === 'glass';
-    const isLivePill = store.appearance.miniLayout === 'live';
     return (
       <div
-        className={`relative flex h-full w-full flex-col overflow-hidden ${
-          isLivePill ? 'rounded-full' : 'rounded-[18px]'
-        }`}
+        className="relative flex h-full w-full flex-col overflow-hidden rounded-[18px]"
         style={
           {
             '--tt-text': isGlassSurface ? '#f7f4ec' : backdrop.textColor,

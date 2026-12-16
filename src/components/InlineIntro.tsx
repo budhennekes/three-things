@@ -502,7 +502,7 @@ export function InlineIntro({
                   </p>
                 </div>
 
-                {/* Card 2: Horizontal Live Activity Mini HUD preview */}
+                {/* Card 2: Floating vertical 3-task Mini Card preview (reacts live to Card 1) */}
                 <div className={`rounded-[14px] p-4 flex flex-col justify-between ${cardSurfaceClass}`}>
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -510,61 +510,51 @@ export function InlineIntro({
                         className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em]"
                         style={{ color: liveAccent }}
                       >
-                        2 · Live Mini
+                        2 · Mini Card
                       </span>
                       <span className="keyboard-hint font-mono-num text-[10px] opacity-65">⌘M</span>
                     </div>
 
-                    {/* Miniature horizontal Live Activity pill (reacts live to Card 1) */}
-                    <div className="mt-4 flex items-center gap-2 rounded-full px-2.5 py-2 bg-[#0d1118]/88 border border-white/16 text-[#f7f4ec] shadow-sm">
-                      <span
-                        className="flex items-center justify-center w-5 h-5 rounded-full border font-mono-num text-[8.5px] font-semibold shrink-0 transition-colors duration-200"
-                        style={{
-                          borderColor: demoFirstDone ? '#9ad776' : '#efb25f',
-                          color: demoFirstDone ? '#9ad776' : '#efb25f',
-                        }}
+                    {/* Miniature vertical 3-task floating glass card */}
+                    <div className="mt-3 rounded-[10px] px-2.5 py-2 bg-[#0d1118]/88 border border-white/16 text-[#f7f4ec] shadow-sm space-y-1">
+                      <div
+                        className={`flex items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[10px] transition-all ${
+                          demoFirstDone
+                            ? 'opacity-45 line-through'
+                            : 'bg-white/[0.09] font-semibold text-[#f7f4ec]'
+                        }`}
                       >
-                        {demoFirstDone ? '02' : '01'}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div
-                          className="flex items-center gap-1 text-[8px] font-mono-num uppercase tracking-[0.1em] transition-colors duration-200"
-                          style={{ color: demoFirstDone ? '#9ad776' : '#efb25f' }}
-                        >
-                          <span
-                            className="t-live-dot inline-block w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: demoFirstDone ? '#9ad776' : '#efb25f' }}
-                          />
-                          <span>Now</span>
-                        </div>
-                        <p className="text-[11px] font-medium truncate leading-tight mt-0.5">
-                          <TextSwap
-                            text={demoFirstDone ? 'Walk before sunset' : 'Finish launch copy'}
-                          />
-                        </p>
+                        <span
+                          className="w-2 h-2 rounded-[2px] border shrink-0"
+                          style={{
+                            borderColor: '#efb25f',
+                            backgroundColor: demoFirstDone ? '#efb25f' : 'transparent',
+                          }}
+                        />
+                        <span className="truncate">Finish launch copy</span>
                       </div>
-                      <span className="flex items-center gap-[2px] shrink-0">
+                      <div
+                        className={`flex items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[10px] transition-all ${
+                          demoFirstDone
+                            ? 'bg-white/[0.09] font-semibold text-[#f7f4ec]'
+                            : 'opacity-70'
+                        }`}
+                      >
                         <span
-                          className="h-[3px] rounded-full transition-all duration-200"
-                          style={{
-                            width: demoFirstDone ? '6px' : '10px',
-                            backgroundColor: '#efb25f',
-                          }}
+                          className="w-2 h-2 rounded-[2px] border shrink-0"
+                          style={{ borderColor: demoFirstDone ? '#9ad776' : 'rgba(255,255,255,0.4)' }}
                         />
-                        <span
-                          className="h-[3px] rounded-full transition-all duration-200"
-                          style={{
-                            width: demoFirstDone ? '10px' : '6px',
-                            backgroundColor: demoFirstDone ? '#9ad776' : 'rgba(255,255,255,0.25)',
-                          }}
-                        />
-                        <span className="w-1.5 h-[3px] rounded-full bg-white/25" />
-                      </span>
+                        <span className="truncate">Walk before sunset</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 px-1.5 py-0.5 text-[10px] opacity-55">
+                        <span className="w-2 h-2 rounded-[2px] border border-white/35 shrink-0" />
+                        <span className="truncate">Call Mom</span>
+                      </div>
                     </div>
                   </div>
 
                   <p className="mt-3 text-[11.5px] leading-[1.45] opacity-72">
-                    Float a sleek mini card or live pill over any app so you never lose the thread.
+                    Float all three vertically in a slim frosted corner card over any app.
                   </p>
                 </div>
 
