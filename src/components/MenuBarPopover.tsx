@@ -13,6 +13,7 @@ interface MenuBarPopoverProps {
   onToggleDone: (index: 0 | 1 | 2) => void;
   onOpenFullWindow: () => void;
   onOpenMini: () => void;
+  onQuitApp?: () => void;
 }
 
 const BAR_COLORS = ['#efb25f', '#9ad776', '#8ac5e8'];
@@ -31,6 +32,7 @@ export function MenuBarPopover({
   onToggleDone,
   onOpenFullWindow,
   onOpenMini,
+  onQuitApp,
 }: MenuBarPopoverProps) {
   const filled = items.filter((i) => i.text.trim().length > 0).length;
   const completed = items.filter((i) => i.text.trim().length > 0 && i.done).length;
@@ -186,7 +188,7 @@ export function MenuBarPopover({
           {allDone ? 'Well done · 3/3' : filled > 0 ? `${completed}/${filled} done` : '⌘⇧3 anywhere'}
         </span>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onOpenMini}
@@ -202,6 +204,16 @@ export function MenuBarPopover({
             <span>Open</span>
             <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
           </button>
+          {onQuitApp && (
+            <button
+              type="button"
+              onClick={onQuitApp}
+              title="Quit In Threes (⌘Q)"
+              className="text-[#c4c9cf]/70 hover:text-[#ffc7bd] transition-colors"
+            >
+              Quit
+            </button>
+          )}
         </div>
       </div>
     </div>

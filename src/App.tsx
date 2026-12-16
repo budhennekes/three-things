@@ -747,26 +747,49 @@ export default function App() {
         }}
         onOpenFullWindow={() => void window.threeThingsBridge?.openMainWindow('all')}
         onOpenMini={() => void window.threeThingsBridge?.openMainWindow('mini')}
+        onQuitApp={() => void window.threeThingsBridge?.quitApp?.()}
       />
     );
   }
 
   if (isMiniWindowMode) {
-    const isGlassSurface = store.appearance.miniSurface === 'glass';
+    const miniSurface = store.appearance.miniSurface;
+    const isGlassSurface = miniSurface === 'glass';
+    const isIvorySurface = miniSurface === 'ivory';
     return (
       <div
-        className="relative flex h-full w-full flex-col overflow-hidden rounded-[18px]"
+        className="relative flex h-full w-full flex-col overflow-hidden rounded-[22px]"
         style={
           {
-            '--tt-text': isGlassSurface ? '#f7f4ec' : backdrop.textColor,
-            '--tt-muted': isGlassSurface ? 'rgba(222, 229, 238, 0.68)' : backdrop.mutedColor,
-            '--tt-line': isGlassSurface ? 'rgba(255, 255, 255, 0.13)' : backdrop.lineColor,
-            '--tt-hover-bg': isGlassSurface ? 'rgba(255, 255, 255, 0.12)' : backdrop.hoverBg,
-            color: isGlassSurface ? '#f7f4ec' : backdrop.textColor,
+            '--tt-text': isGlassSurface
+              ? '#faf7f0'
+              : isIvorySurface
+                ? '#1f1b16'
+                : backdrop.textColor,
+            '--tt-muted': isGlassSurface
+              ? 'rgba(218, 224, 234, 0.68)'
+              : isIvorySurface
+                ? 'rgba(41, 35, 28, 0.56)'
+                : backdrop.mutedColor,
+            '--tt-line': isGlassSurface
+              ? 'rgba(255, 255, 255, 0.1)'
+              : isIvorySurface
+                ? 'rgba(41, 35, 28, 0.1)'
+                : backdrop.lineColor,
+            '--tt-hover-bg': isGlassSurface
+              ? 'rgba(255, 255, 255, 0.1)'
+              : isIvorySurface
+                ? 'rgba(41, 35, 28, 0.06)'
+                : backdrop.hoverBg,
+            color: isGlassSurface
+              ? '#faf7f0'
+              : isIvorySurface
+                ? '#1f1b16'
+                : backdrop.textColor,
           } as React.CSSProperties
         }
       >
-        {!isGlassSurface && (
+        {miniSurface === 'scene' && (
           <BackgroundStage backdrop={backdrop} scrim={store.appearance.scrim} />
         )}
         <div className="relative z-10 flex h-full w-full flex-col overflow-hidden">

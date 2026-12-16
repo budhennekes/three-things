@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { BACKDROPS } from '../constants/backdrops';
 import { BackdropId, Horizon, Space, ViewMode } from '../types/threeThings';
-import { canPinWindow } from '../utils/appleHost';
+import { canPinWindow, canQuitApp, quitAppNative } from '../utils/appleHost';
 import { ModalShell } from './Transitions';
 
 interface CommandAction {
@@ -74,6 +74,9 @@ export function CommandPalette({
       { id: 'open-share', group: 'Actions', label: 'Share / export these three', run: onOpenShare },
       { id: 'open-settings', group: 'Actions', label: 'Settings & local backup', shortcut: '⌘,', run: onOpenSettings },
       { id: 'open-help', group: 'Actions', label: 'Replay introduction', run: onReplayIntro },
+      ...(canQuitApp()
+        ? [{ id: 'quit-app', group: 'Actions', label: 'Quit In Threes', shortcut: '⌘Q', run: quitAppNative }]
+        : []),
       ...BACKDROPS.map((b) => ({
         id: `bg-${b.id}`,
         group: 'Scene',

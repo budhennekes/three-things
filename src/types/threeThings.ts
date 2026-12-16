@@ -8,7 +8,7 @@ export type ViewMode = 'all' | 'focus' | 'mini';
 
 export type MiniLayout = 'card';
 
-export type MiniSurface = 'glass' | 'scene';
+export type MiniSurface = 'glass' | 'ivory' | 'scene';
 
 export type BackdropId =
   | 'horizon'
@@ -124,6 +124,7 @@ export interface ElectronBridge {
   getDataPath: () => Promise<string>;
   openMainWindow: (mode?: ViewMode) => Promise<void>;
   hidePopover: () => Promise<void>;
+  quitApp?: () => Promise<void>;
   onStoreUpdated: (listener: (store: ThreeThingsStore) => void) => () => void;
   onMenuCommand: (listener: (command: string) => void) => () => void;
 }

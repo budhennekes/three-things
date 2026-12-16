@@ -10,6 +10,7 @@ declare global {
         miniWindow?: Handler<'all' | 'card'>;
         pinWindow?: Handler<boolean>;
         persistStore?: Handler<string>;
+        quitApp?: Handler<boolean>;
       };
     };
   }
@@ -23,6 +24,20 @@ export function canPinWindow(): boolean {
   return Boolean(
     window.threeThingsBridge?.setAlwaysOnTop || window.webkit?.messageHandlers?.pinWindow
   );
+}
+
+export function canQuitApp(): boolean {
+  return Boolean(
+    window.threeThingsBridge?.quitApp || window.webkit?.messageHandlers?.quitApp
+  );
+}
+
+export function quitAppNative(): void {
+  if (window.threeThingsBridge?.quitApp) {
+    void window.threeThingsBridge.quitApp();
+    return;
+  }
+  window.webkit?.messageHandlers?.quitApp?.postMessage(true);
 }
 
 export async function saveExportFile(

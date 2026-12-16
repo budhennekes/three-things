@@ -7,7 +7,7 @@ import {
   mergeBackupNonOverwriting,
   toLocalDateKey,
 } from '../utils/threeThings';
-import { canPinWindow, saveExportFile } from '../utils/appleHost';
+import { canPinWindow, canQuitApp, quitAppNative, saveExportFile } from '../utils/appleHost';
 import { ModalShell, ToggleSwitch } from './Transitions';
 
 interface SettingsModalProps {
@@ -287,16 +287,28 @@ export function SettingsModal({
             ) : (
               <span />
             )}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onReplayWelcome();
-              }}
-              className="shrink-0 text-[12px] text-[#c4c9cf] hover:text-white underline underline-offset-4 transition-colors"
-            >
-              Replay welcome
-            </button>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onReplayWelcome();
+                }}
+                className="text-[12px] text-[#c4c9cf] hover:text-white underline underline-offset-4 transition-colors"
+              >
+                Replay welcome
+              </button>
+              {canQuitApp() && (
+                <button
+                  type="button"
+                  onClick={quitAppNative}
+                  title="Quit In Threes (⌘Q)"
+                  className="text-[12px] font-medium text-[#ffc7bd]/85 hover:text-[#ffc7bd] underline underline-offset-4 transition-colors"
+                >
+                  Quit
+                </button>
+              )}
+            </div>
           </div>
         </div>
     </ModalShell>

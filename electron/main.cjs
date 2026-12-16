@@ -63,7 +63,7 @@ const MAIN_MIN_HEIGHT = 520;
 const MAIN_DEFAULT_WIDTH = 840;
 const MAIN_DEFAULT_HEIGHT = 680;
 
-const MINI_CARD_SPEC = { defaultW: 344, defaultH: 256, minW: 296, maxW: 440, minH: 224, maxH: 340 };
+const MINI_CARD_SPEC = { defaultW: 356, defaultH: 292, minW: 308, maxW: 450, minH: 256, maxH: 370 };
 
 function normalizeMiniLayout() {
   return 'card';
@@ -236,7 +236,7 @@ function saveMiniPosition(layout, bounds) {
 }
 
 function applyMiniVibrancy(surface) {
-  currentMiniSurface = surface === 'scene' ? 'scene' : 'glass';
+  currentMiniSurface = surface === 'scene' ? 'scene' : surface === 'ivory' ? 'ivory' : 'glass';
   if (!miniWindow || miniWindow.isDestroyed() || process.platform !== 'darwin') return;
   try {
     miniWindow.setVibrancy(currentMiniSurface === 'glass' ? 'hud' : null);
@@ -401,7 +401,8 @@ function showMiniWindowWithLayout(targetLayout, targetSurface) {
 
 function applyViewModeGeometry(mode, miniLayout = currentMiniLayout, miniSurface = currentMiniSurface) {
   const targetLayout = normalizeMiniLayout(miniLayout);
-  const targetSurface = miniSurface === 'scene' ? 'scene' : 'glass';
+  const targetSurface =
+    miniSurface === 'scene' ? 'scene' : miniSurface === 'ivory' ? 'ivory' : 'glass';
 
   if (mode === 'mini') {
     if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
@@ -665,6 +666,7 @@ function createWindow() {
   const savedStore = readJsonSafe(DATA_FILE, BACKUP_FILE);
   currentMiniLayout = normalizeMiniLayout(savedStore?.appearance?.miniLayout);
   if (savedStore?.appearance?.miniSurface === 'scene') currentMiniSurface = 'scene';
+  else if (savedStore?.appearance?.miniSurface === 'ivory') currentMiniSurface = 'ivory';
 
   mainWindow = new BrowserWindow({
     ...initialBounds,
@@ -771,6 +773,11 @@ ipcMain.handle('popover:hide', () => {
   if (popoverWindow && !popoverWindow.isDestroyed()) {
     popoverWindow.hide();
   }
+});
+
+ipcMain.handle('app:quit', () => {
+  isQuitting = true;
+  app.quit();
 });
 
 ipcMain.handle('window:set-view-mode', (_event, mode, miniLayout, miniSurface) => {

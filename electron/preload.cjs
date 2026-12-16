@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('threeThingsBridge', {
   getDataPath: () => ipcRenderer.invoke('store:data-path'),
   openMainWindow: (mode) => ipcRenderer.invoke('window:open-main', mode),
   hidePopover: () => ipcRenderer.invoke('popover:hide'),
+  quitApp: () => ipcRenderer.invoke('app:quit'),
   onStoreUpdated: (listener) => {
     const handler = (_event, store) => listener(store);
     ipcRenderer.on('store:updated', handler);
